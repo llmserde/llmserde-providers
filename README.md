@@ -2,11 +2,10 @@
 
 **Provider adapters and canonical chat types for [`llmserde`](https://github.com/llmserde/llmserde).**
 
-> **Public source for 0.1.0.** Build from [sibling checkouts](CONTRIBUTING.md)
-> while publication to crates.io is pending. Tests document behavior, with preservation
-> coverage recorded separately. See the
-> [family launch record](https://github.com/llmserde/llmserde/blob/main/docs/LAUNCH.md)
-> for source revisions and artifacts.
+> **Version 0.1.0.** Check the [release record](https://llmserde.org/launch.html)
+> for crates.io availability and source revisions, or build from
+> [sibling checkouts](https://github.com/llmserde/llmserde-providers/blob/main/CONTRIBUTING.md).
+> Tests document behavior, with preservation coverage recorded separately.
 
 Rust representations for the implemented provider protocols. No HTTP client, no async, no runtime.
 

@@ -5,6 +5,8 @@ permissions:
 
 on:
   push:
+    # The release job checks the completed branch run for the tagged SHA.
+    branches: ['**']
   pull_request:
 
 # CI checks out and verifies the immutable siblings in release/manifest.json.
