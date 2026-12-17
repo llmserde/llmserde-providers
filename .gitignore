@@ -1,0 +1,15 @@
+/target/
+/fuzz/target/
+/fuzz/artifacts/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# Local Python helper bytecode and virtual environments
+/scripts/__pycache__/
+/conformance/examples/**/__pycache__/
+.venv*
+
+/release-resolved.json

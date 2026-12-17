@@ -1,0 +1,35 @@
+{
+  "protocol": "openai_chat",
+  "implementation": "mistral",
+  "description": "Mistral uses the OpenAI response shape",
+  "source": "Mistral La Plateforme chat completion response",
+  "response": {
+    "id": "cmpl-9f",
+    "object": "chat.completion",
+    "model": "mistral-large-latest",
+    "choices": [
+      {
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": "Salut"
+        },
+        "finish_reason": "stop"
+      }
+    ],
+    "usage": {
+      "prompt_tokens": 5,
+      "completion_tokens": 2,
+      "total_tokens": 7
+    }
+  },
+  "expect": {
+    "text": "Salut",
+    "finish_reason": "stop",
+    "usage": {
+      "prompt_tokens": 5,
+      "completion_tokens": 2,
+      "total_tokens": 7
+    }
+  }
+}

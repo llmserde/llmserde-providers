@@ -1,0 +1,29 @@
+{
+  "protocol": "openai_chat",
+  "implementation": "vllm",
+  "description": "Synthetic vLLM Chat stream accumulates reasoning separately while reassembling indexed tool arguments split inside a JSON string.",
+  "source": "Project-authored synthetic payload derived from https://docs.vllm.ai/en/stable/features/reasoning_outputs/ and https://docs.vllm.ai/en/stable/features/tool_calling/ (retrieved 2026-09-22): delta.reasoning is separate from content/tool calls; tool deltas use OpenAI Chat indices. Fragment boundaries, model and IDs are illustrative; not a live server capture or a claim about a particular model/parser configuration.",
+  "transport": "sse",
+  "stream": [
+    "{\"id\":\"chatcmpl-vllm-synthetic-tool\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"fixture-reasoning-model\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"\"},\"finish_reason\":null}]}",
+    "{\"id\":\"chatcmpl-vllm-synthetic-tool\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"fixture-reasoning-model\",\"choices\":[{\"index\":0,\"delta\":{\"reasoning\":\"A forecast needs \"},\"finish_reason\":null}]}",
+    "{\"id\":\"chatcmpl-vllm-synthetic-tool\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"fixture-reasoning-model\",\"choices\":[{\"index\":0,\"delta\":{\"reasoning\":\"the weather tool.\"},\"finish_reason\":null}]}",
+    "{\"id\":\"chatcmpl-vllm-synthetic-tool\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"fixture-reasoning-model\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call-vllm-forecast\",\"type\":\"function\",\"function\":{\"name\":\"get_forecast\",\"arguments\":\"{\\\"location\\\":\\\"Bos\"}}]},\"finish_reason\":null}]}",
+    "{\"id\":\"chatcmpl-vllm-synthetic-tool\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"fixture-reasoning-model\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"ton, MA\\\",\\\"days\\\":\"}}]},\"finish_reason\":null}]}",
+    "{\"id\":\"chatcmpl-vllm-synthetic-tool\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"fixture-reasoning-model\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"3}\"}}]},\"finish_reason\":null}]}",
+    "{\"id\":\"chatcmpl-vllm-synthetic-tool\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"fixture-reasoning-model\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}",
+    "[DONE]"
+  ],
+  "expect": {
+    "text": "",
+    "reasoning_content": "A forecast needs the weather tool.",
+    "finish_reason": "tool_calls",
+    "tool_calls": [
+      {
+        "name": "get_forecast",
+        "arguments": "{\"location\":\"Boston, MA\",\"days\":3}",
+        "call_id": "call-vllm-forecast"
+      }
+    ]
+  }
+}

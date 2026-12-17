@@ -1,0 +1,16 @@
+{
+  "protocol": "openai_chat",
+  "implementation": "openai",
+  "description": "A model repeating the same token must not have the repeat dropped",
+  "source": "OpenAI streaming chat completion chunk shape; payload constructed to repeat a token",
+  "transport": "sse",
+  "stream": [
+    "{\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"model\":\"gpt-4o-mini\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"ha\"}}]}",
+    "{\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"model\":\"gpt-4o-mini\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"ha\"}}]}",
+    "{\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"model\":\"gpt-4o-mini\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}"
+  ],
+  "expect": {
+    "text": "haha",
+    "finish_reason": "stop"
+  }
+}

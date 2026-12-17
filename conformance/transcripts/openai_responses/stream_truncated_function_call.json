@@ -1,0 +1,28 @@
+{
+  "protocol": "openai_responses",
+  "implementation": "openai",
+  "description": "A streamed function call cut off before its terminal events: the five argument fragments are the only record of what the model asked for, with no function_call_arguments.done to restate them",
+  "source": "Frames are the opening of stream_function_call_arguments.json -- event shapes from openai/openai-openapi openapi.json (components.schemas ResponseOutputItemAddedEvent, ResponseFunctionCallArgumentsDeltaEvent; note the delta event carries no content_index) -- truncated after the last argument fragment, so every fragment arrived but neither function_call_arguments.done nor response.completed did. The sibling case cannot pin fragment reassembly, because done restates the whole string and completed restates the whole item: proved by mutation, deleting every argument fragment left that case green. Here the fragments are the only source of the asserted arguments string.",
+  "transport": "sse",
+  "stream": [
+    "{\"type\":\"response.created\",\"response\":{\"id\":\"resp_67ca09c5efe0819096d0511c92b8c890096610f474011cc0\",\"object\":\"response\",\"created_at\":1741294021,\"status\":\"in_progress\",\"error\":null,\"incomplete_details\":null,\"instructions\":null,\"max_output_tokens\":null,\"model\":\"gpt-6-astra\",\"output\":[],\"parallel_tool_calls\":true,\"previous_response_id\":null,\"reasoning\":{\"effort\":null,\"summary\":null},\"store\":true,\"temperature\":1.0,\"text\":{\"format\":{\"type\":\"text\"}},\"tool_choice\":\"auto\",\"tools\":[{\"type\":\"function\",\"description\":\"Get the current weather in a given location\",\"name\":\"get_current_weather\",\"parameters\":{\"type\":\"object\",\"properties\":{\"location\":{\"type\":\"string\",\"description\":\"The city and state, e.g. San Francisco, CA\"},\"unit\":{\"type\":\"string\",\"enum\":[\"celsius\",\"fahrenheit\"]}},\"required\":[\"location\",\"unit\"]},\"strict\":true}],\"top_p\":1.0,\"truncation\":\"disabled\",\"usage\":null,\"user\":null,\"metadata\":{}},\"sequence_number\":0}",
+    "{\"type\":\"response.in_progress\",\"response\":{\"id\":\"resp_67ca09c5efe0819096d0511c92b8c890096610f474011cc0\",\"object\":\"response\",\"created_at\":1741294021,\"status\":\"in_progress\",\"error\":null,\"incomplete_details\":null,\"instructions\":null,\"max_output_tokens\":null,\"model\":\"gpt-6-astra\",\"output\":[],\"parallel_tool_calls\":true,\"previous_response_id\":null,\"reasoning\":{\"effort\":null,\"summary\":null},\"store\":true,\"temperature\":1.0,\"text\":{\"format\":{\"type\":\"text\"}},\"tool_choice\":\"auto\",\"tools\":[{\"type\":\"function\",\"description\":\"Get the current weather in a given location\",\"name\":\"get_current_weather\",\"parameters\":{\"type\":\"object\",\"properties\":{\"location\":{\"type\":\"string\",\"description\":\"The city and state, e.g. San Francisco, CA\"},\"unit\":{\"type\":\"string\",\"enum\":[\"celsius\",\"fahrenheit\"]}},\"required\":[\"location\",\"unit\"]},\"strict\":true}],\"top_p\":1.0,\"truncation\":\"disabled\",\"usage\":null,\"user\":null,\"metadata\":{}},\"sequence_number\":1}",
+    "{\"type\":\"response.output_item.added\",\"output_index\":0,\"item\":{\"id\":\"fc_67ca09c6bedc8190a7abfec07b1a1332096610f474011cc0\",\"type\":\"function_call\",\"status\":\"in_progress\",\"call_id\":\"call_unLAR8MvFNptuiZK6K6HCy5k\",\"name\":\"get_current_weather\",\"arguments\":\"\"},\"sequence_number\":2}",
+    "{\"type\":\"response.function_call_arguments.delta\",\"item_id\":\"fc_67ca09c6bedc8190a7abfec07b1a1332096610f474011cc0\",\"output_index\":0,\"delta\":\"{\\\"loc\",\"sequence_number\":3}",
+    "{\"type\":\"response.function_call_arguments.delta\",\"item_id\":\"fc_67ca09c6bedc8190a7abfec07b1a1332096610f474011cc0\",\"output_index\":0,\"delta\":\"ation\\\":\\\"Bos\",\"sequence_number\":4}",
+    "{\"type\":\"response.function_call_arguments.delta\",\"item_id\":\"fc_67ca09c6bedc8190a7abfec07b1a1332096610f474011cc0\",\"output_index\":0,\"delta\":\"ton, MA\\\",\\\"un\",\"sequence_number\":5}",
+    "{\"type\":\"response.function_call_arguments.delta\",\"item_id\":\"fc_67ca09c6bedc8190a7abfec07b1a1332096610f474011cc0\",\"output_index\":0,\"delta\":\"it\\\":\\\"cel\",\"sequence_number\":6}",
+    "{\"type\":\"response.function_call_arguments.delta\",\"item_id\":\"fc_67ca09c6bedc8190a7abfec07b1a1332096610f474011cc0\",\"output_index\":0,\"delta\":\"sius\\\"}\",\"sequence_number\":7}"
+  ],
+  "expect": {
+    "text": "",
+    "status": "in_progress",
+    "tool_calls": [
+      {
+        "name": "get_current_weather",
+        "arguments": "{\"location\":\"Boston, MA\",\"unit\":\"celsius\"}",
+        "call_id": "call_unLAR8MvFNptuiZK6K6HCy5k"
+      }
+    ]
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "protocol": "anthropic_messages",
+  "implementation": "anthropic",
+  "description": "Baseline non-streaming Message: one text block, stop_reason end_turn -> canonical \"stop\", and a usage object that reports input_tokens/output_tokens but no total, so total_tokens must be derived as 42 + 17 = 59",
+  "source": "anthropic-sdk-typescript src/resources/messages/messages.ts (downloaded 2026-09-05): `Message` (id, container, content, model, role, stop_details, stop_reason, stop_sequence, type, usage), `TextBlock` (citations, text, type), `StopReason` (end_turn | max_tokens | stop_sequence | tool_use | pause_turn | refusal | model_context_window_exceeded) and `Usage` (cache_creation, cache_creation_input_tokens, cache_read_input_tokens, inference_geo, input_tokens, output_tokens, output_tokens_details, server_tool_use, service_tier). Every non-optional field of those interfaces is present, and `Usage` has no total field of any kind. Model id `claude-sonnet-4-5-20250929` is a member of the SDK's `Model` union.",
+  "response": {
+    "id": "msg_01XFDUDYJgAACzvnptvVoYEL",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-5-20250929",
+    "container": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "The Greek name for the Sun is Helios.",
+        "citations": null
+      }
+    ],
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "stop_details": null,
+    "usage": {
+      "input_tokens": 42,
+      "output_tokens": 17,
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "inference_geo": null,
+      "output_tokens_details": null,
+      "server_tool_use": null,
+      "service_tier": "standard"
+    }
+  },
+  "expect": {
+    "text": "The Greek name for the Sun is Helios.",
+    "finish_reason": "stop",
+    "usage": {
+      "prompt_tokens": 42,
+      "completion_tokens": 17,
+      "total_tokens": 59
+    }
+  }
+}

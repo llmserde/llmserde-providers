@@ -1,0 +1,1 @@
+{"id":"vllm-fuzz","model":"local","choices":[{"index":0,"message":{"role":"assistant","content":"ok","reasoning":"step"},"finish_reason":"stop"}],"usage":null}

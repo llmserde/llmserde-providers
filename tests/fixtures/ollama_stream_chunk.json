@@ -1,0 +1,1 @@
+{"id":"ollama_fixture","model":"qwen3-coder:latest","choices":[{"index":0,"delta":{"role":"assistant","content":"pong","tool_calls":[]},"finish_reason":null}],"usage":null}

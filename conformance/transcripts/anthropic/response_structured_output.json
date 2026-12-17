@@ -1,0 +1,45 @@
+{
+  "protocol": "anthropic_messages",
+  "implementation": "anthropic",
+  "description": "Response to a structured-output request: the text block holds the model's JSON and a decoder must hand it back byte for byte -- non-alphabetical key order, mixed pretty/compact whitespace, the trailing zero in 4.50 and the \\u00e9 escape all survive",
+  "source": "Shape taken from Anthropic's published TypeScript SDK types, anthropic-sdk-typescript src/resources/messages/messages.ts (downloaded 2026-09-05): `Message` (id, container, content, model, role, stop_details, stop_reason, stop_sequence, type, usage), `TextBlock` (citations, text, type), `StopReason` (`end_turn`), `Usage` (cache_creation, cache_creation_input_tokens, cache_read_input_tokens, inference_geo, input_tokens, output_tokens, output_tokens_details, server_tool_use, service_tier) and `OutputTokensDetails` (thinking_tokens). The request that produced this set output_config.format = {type: \"json_schema\", schema: {...}} -- `OutputConfig.format` / `JSONOutputFormat` in the same file, whose schema here is an object with properties title (string), author (string), rating (number), tags (array of string) and in_print (boolean). output_config is REQUEST-side and this corpus is response-side only, so the setting itself is not assertable here; what is pinned is its one observable effect on the response -- the text block carries JSON conforming to that schema -- and the fidelity of that text. The payload bytes are deliberately chosen so that any decoder which parses and re-serialises the JSON, sorts its keys, normalises its whitespace or unescapes \\u00e9 produces a different string and fails.",
+  "response": {
+    "id": "msg_01Xy9QhSTr4NqLPeVbW2cKdM",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-5-20250929",
+    "container": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "{\n  \"title\": \"Le Petit Prince\",\n  \"author\": \"Antoine de Saint-Exup\\u00e9ry\",\n  \"rating\": 4.50,\n  \"tags\": [\"classic\",\"novella\"],\n  \"in_print\": true\n}",
+        "citations": null
+      }
+    ],
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "stop_details": null,
+    "usage": {
+      "input_tokens": 312,
+      "output_tokens": 57,
+      "cache_creation": null,
+      "cache_creation_input_tokens": null,
+      "cache_read_input_tokens": null,
+      "inference_geo": "us",
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      },
+      "server_tool_use": null,
+      "service_tier": "standard"
+    }
+  },
+  "expect": {
+    "text": "{\n  \"title\": \"Le Petit Prince\",\n  \"author\": \"Antoine de Saint-Exup\\u00e9ry\",\n  \"rating\": 4.50,\n  \"tags\": [\"classic\",\"novella\"],\n  \"in_print\": true\n}",
+    "finish_reason": "stop",
+    "usage": {
+      "prompt_tokens": 312,
+      "completion_tokens": 57,
+      "total_tokens": 369
+    }
+  }
+}

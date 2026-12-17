@@ -1,0 +1,11 @@
+{
+  "model": "acme/model",
+  "messages": [
+    {"role":"user","content":[{"type":"text","text":"Hello"}],"name":"reader"},
+    {"role":"assistant","content":null,"tool_calls":[{"id":"1","type":"function","function":{"name":"answer","arguments":"{}"}}]},
+    {"role":"tool","content":"reply","tool_call_id":"1"}
+  ],
+  "tools": [{"type":"function","function":{"name":"answer","description":"Reply","parameters":{"type":"object","properties":{"name":{"enum":["a","b"]}}},"strict":true}}],
+  "tool_choice": {"type":"function","function":{"name":"answer"}},
+  "response_format": {"type":"json_schema","json_schema":{"name":"result","description":"Reply","schema":{"anyOf":[{"type":"string"},false]},"strict":false}}
+}

@@ -1,0 +1,8 @@
+{
+  "source": "OpenRouter ChatRequest and ProviderPreferences, retrieved 2026-11-21. https://openrouter.ai/docs/guides/routing/provider-selection.md, https://openrouter.ai/docs/guides/features/zdr.md and https://openrouter.ai/openapi.json",
+  "expressed": {"model":"openai/gpt-4o","messages":[{"role":"user","content":"Hello"}],"provider":{"zdr":false}},
+  "dropped": {"model":"openai/gpt-4o","messages":[{"role":"user","content":"Hello"}]},
+  "changed": {"model":"openai/gpt-4o","messages":[{"role":"user","content":"Hello"}],"provider":{"zdr":true}},
+  "collision_extra": {"provider":{"zdr":false}},
+  "conflicting_extra": {"provider":{"zdr":true}}
+}

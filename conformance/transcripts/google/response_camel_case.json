@@ -1,0 +1,36 @@
+{
+  "protocol": "google_generate_content",
+  "implementation": "google",
+  "description": "Gemini responses are camelCase; metadata must survive",
+  "source": "Gemini generateContent response: candidates, finishReason, usageMetadata, modelVersion",
+  "response": {
+    "candidates": [
+      {
+        "content": {
+          "role": "model",
+          "parts": [
+            {
+              "text": "Bonjour"
+            }
+          ]
+        },
+        "finishReason": "STOP"
+      }
+    ],
+    "usageMetadata": {
+      "promptTokenCount": 7,
+      "candidatesTokenCount": 3,
+      "totalTokenCount": 10
+    },
+    "modelVersion": "gemini-1.5-pro"
+  },
+  "expect": {
+    "text": "Bonjour",
+    "finish_reason": "stop",
+    "usage": {
+      "prompt_tokens": 7,
+      "completion_tokens": 3,
+      "total_tokens": 10
+    }
+  }
+}

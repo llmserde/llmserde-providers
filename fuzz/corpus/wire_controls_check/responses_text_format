@@ -1,0 +1,5 @@
+{
+  "model": "gpt-4o",
+  "input": "Hello",
+  "text": {"format":{"type":"json_schema","name":"result","description":"Reply","schema":{"type":"object","properties":{"answer":{"type":"string"}}},"strict":true}}
+}

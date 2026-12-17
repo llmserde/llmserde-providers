@@ -1,0 +1,28 @@
+{
+  "protocol": "openai_chat",
+  "implementation": "openai",
+  "description": "A streamed function call whose arguments arrive as five fragments split mid-token; the reassembled arguments string, name and call_id must survive",
+  "source": "Synthetic payload, not a vendor capture. Shape follows OpenAI's published Chat Completions streaming documentation for `chat.completion.chunk` objects and `choices[0].delta.tool_calls[]` (https://developers.openai.com/api/reference/cli/resources/chat/subresources/completions/methods/create), retrieved September 15, 2026. The tool call id, function name `get_forecast` and argument fragments are constructed for this case: the published examples show a single arguments string or a short one-shot delta, not an arguments object split into five fragments across a key (`loc|ation`, `da|ys`) and a string value (`Bos|ton, MA`), so no fragment parses as JSON on its own and only concatenation in arrival order yields the arguments string.",
+  "transport": "sse",
+  "stream": [
+    "{\"id\":\"chatcmpl-9fT0oLtoolcall1\",\"object\":\"chat.completion.chunk\",\"model\":\"gpt-4o-mini\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":null,\"tool_calls\":[{\"index\":0,\"id\":\"call_9pLQnZ9pH0hj4o5FZzQvR3xN\",\"type\":\"function\",\"function\":{\"name\":\"get_forecast\",\"arguments\":\"\"}}]}}]}",
+    "{\"id\":\"chatcmpl-9fT0oLtoolcall1\",\"object\":\"chat.completion.chunk\",\"model\":\"gpt-4o-mini\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"{\\\"loc\"}}]}}]}",
+    "{\"id\":\"chatcmpl-9fT0oLtoolcall1\",\"object\":\"chat.completion.chunk\",\"model\":\"gpt-4o-mini\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"ation\\\":\\\"Bos\"}}]}}]}",
+    "{\"id\":\"chatcmpl-9fT0oLtoolcall1\",\"object\":\"chat.completion.chunk\",\"model\":\"gpt-4o-mini\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"ton, MA\\\",\\\"da\"}}]}}]}",
+    "{\"id\":\"chatcmpl-9fT0oLtoolcall1\",\"object\":\"chat.completion.chunk\",\"model\":\"gpt-4o-mini\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"ys\\\":\"}}]}}]}",
+    "{\"id\":\"chatcmpl-9fT0oLtoolcall1\",\"object\":\"chat.completion.chunk\",\"model\":\"gpt-4o-mini\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"3}\"}}]}}]}",
+    "{\"id\":\"chatcmpl-9fT0oLtoolcall1\",\"object\":\"chat.completion.chunk\",\"model\":\"gpt-4o-mini\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}",
+    "[DONE]"
+  ],
+  "expect": {
+    "text": "",
+    "finish_reason": "tool_calls",
+    "tool_calls": [
+      {
+        "name": "get_forecast",
+        "arguments": "{\"location\":\"Boston, MA\",\"days\":3}",
+        "call_id": "call_9pLQnZ9pH0hj4o5FZzQvR3xN"
+      }
+    ]
+  }
+}

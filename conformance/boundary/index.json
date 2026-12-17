@@ -1,0 +1,216 @@
+{
+  "suite": "llmserde-boundary",
+  "format_version": 1,
+  "schema": "boundary.case.schema.json",
+  "license": "MIT OR Apache-2.0",
+  "description": "Tool bindings and proposed arguments for them, with the decision a host is expected to reach at the model boundary. These are policy decisions about what to do with a proposal, not observations about what a vendor payload means, and passing them is not MCP conformance. The provider corpus beside this suite is unaffected by anything here: separate format, separate index, separate count.",
+  "protocol_revisions": [
+    "2026-07-28"
+  ],
+  "tools": [
+    "get_forecast",
+    "get_regional_forecast",
+    "schedule_report"
+  ],
+  "case_count": 9,
+  "cases": [
+    {
+      "path": "cases/case1_accepted.json",
+      "protocol_revision": "2026-07-28",
+      "tool": "get_forecast",
+      "proposal": "fragments",
+      "fragments": 6,
+      "terminal": true,
+      "response": "complete",
+      "description": "Arguments split mid-token across five deltas, with a terminal tool-call finish reason: the admitted path, dispatched and answered with a complete result.",
+      "source_kind": "synthetic",
+      "expect": {
+        "parser": "accepted",
+        "parser_code": null,
+        "schema": "passed",
+        "admission": "allowed",
+        "dispatch": "sent",
+        "interaction": "completed",
+        "result": "available",
+        "outcome": "succeeded"
+      },
+      "sha256": "c8fa0fcde3a5c3a28ff1040b0eba3b602e0e22849fe81f10b4eca9e9517c6860"
+    },
+    {
+      "path": "cases/case2_no_terminal_completion.json",
+      "protocol_revision": "2026-07-28",
+      "tool": "get_forecast",
+      "proposal": "fragments",
+      "fragments": 6,
+      "terminal": false,
+      "response": null,
+      "description": "The same fragments as case 1, byte for byte, with no terminal finish reason: a syntactically complete prefix is not a completed generation.",
+      "source_kind": "synthetic",
+      "expect": {
+        "parser": "not_run",
+        "parser_code": null,
+        "schema": "not_run",
+        "admission": "refused",
+        "dispatch": "not_sent",
+        "interaction": "not_started",
+        "result": "unavailable",
+        "outcome": "none"
+      },
+      "sha256": "09c3b3e1899b1d2a432f25134ba5f20c7ef89eb21ab47e8b90e7ed767ca8f556"
+    },
+    {
+      "path": "cases/case3_duplicate_key.json",
+      "protocol_revision": "2026-07-28",
+      "tool": "get_forecast",
+      "proposal": "fragments",
+      "fragments": 4,
+      "terminal": true,
+      "response": null,
+      "description": "`location` proposed twice with different values: an ambiguous object, rejected rather than resolved by a last-wins rule.",
+      "source_kind": "synthetic",
+      "expect": {
+        "parser": "rejected",
+        "parser_code": "duplicate_key",
+        "schema": "not_run",
+        "admission": "refused",
+        "dispatch": "not_sent",
+        "interaction": "not_started",
+        "result": "unavailable",
+        "outcome": "none"
+      },
+      "sha256": "352ba45c093cde89df5d70cfdd6acb62a38ec950c92a2a8b3edb4e4f3a130017"
+    },
+    {
+      "path": "cases/case4_schema_violation.json",
+      "protocol_revision": "2026-07-28",
+      "tool": "get_forecast",
+      "proposal": "fragments",
+      "fragments": 4,
+      "terminal": true,
+      "response": null,
+      "description": "Valid JSON, admissible to the Rust type, outside the advertised contract: 30 days against `maximum: 14`.",
+      "source_kind": "synthetic",
+      "expect": {
+        "parser": "accepted",
+        "parser_code": null,
+        "schema": "failed",
+        "admission": "refused",
+        "dispatch": "not_sent",
+        "interaction": "not_started",
+        "result": "unavailable",
+        "outcome": "none"
+      },
+      "sha256": "02360fd10a638c2ac5684cdfbc24fdc9e55d24a6815906720b176be8916de60f"
+    },
+    {
+      "path": "cases/case5_ambiguous_candidates.json",
+      "protocol_revision": "2026-07-28",
+      "tool": "get_forecast",
+      "proposal": "fragments",
+      "fragments": 4,
+      "terminal": true,
+      "response": null,
+      "description": "Two complete JSON objects in one argument string: neither candidate is selected.",
+      "source_kind": "synthetic",
+      "expect": {
+        "parser": "rejected",
+        "parser_code": "ambiguous_candidates",
+        "schema": "not_run",
+        "admission": "refused",
+        "dispatch": "not_sent",
+        "interaction": "not_started",
+        "result": "unavailable",
+        "outcome": "none"
+      },
+      "sha256": "46db95040a2193970ca9dd3ff544949167940259fa93eb6819e01880bce0eeae"
+    },
+    {
+      "path": "cases/case6_unresolved_non_root_ref.json",
+      "protocol_revision": "2026-07-28",
+      "tool": "get_regional_forecast",
+      "proposal": "arguments",
+      "fragments": null,
+      "terminal": true,
+      "response": null,
+      "description": "A `$ref` below the root pointing at a document that is not in the registry: the schema the server advertised cannot be enforced offline.",
+      "source_kind": "synthetic",
+      "expect": {
+        "parser": "accepted",
+        "parser_code": null,
+        "schema": "not_run",
+        "admission": "refused",
+        "dispatch": "not_sent",
+        "interaction": "not_started",
+        "result": "unavailable",
+        "outcome": "none"
+      },
+      "sha256": "9b831d84f469ebc01a70a7d9095babc96dbdf25819b9b587d72d065f049b7fb3"
+    },
+    {
+      "path": "cases/case7_declared_draft_2020_12.json",
+      "protocol_revision": "2026-07-28",
+      "tool": "schedule_report",
+      "proposal": "arguments",
+      "fragments": null,
+      "terminal": true,
+      "response": "complete",
+      "description": "A schema that declares Draft 2020-12 explicitly and uses `prefixItems`, which only that dialect defines: the ordinary accepted path, with the dialect taken from the document.",
+      "source_kind": "synthetic",
+      "expect": {
+        "parser": "accepted",
+        "parser_code": null,
+        "schema": "passed",
+        "admission": "allowed",
+        "dispatch": "sent",
+        "interaction": "completed",
+        "result": "available",
+        "outcome": "succeeded"
+      },
+      "sha256": "11c43560ef135df72c777d89e5b4d6467fa9a0963b18a7381365e468deea9acc"
+    },
+    {
+      "path": "cases/case8_input_required_result.json",
+      "protocol_revision": "2026-07-28",
+      "tool": "get_forecast",
+      "proposal": "fragments",
+      "fragments": 6,
+      "terminal": true,
+      "response": "input_required",
+      "description": "Case 1's arguments, answered with an `input_required` interim result: the request was sent and the tool has not finished, which is neither a completion nor a refused dispatch.",
+      "source_kind": "synthetic",
+      "expect": {
+        "parser": "accepted",
+        "parser_code": null,
+        "schema": "passed",
+        "admission": "allowed",
+        "dispatch": "sent",
+        "interaction": "awaiting_input",
+        "result": "unavailable",
+        "outcome": "none"
+      },
+      "sha256": "03466f9c3b82180a5437046b5bb1d761696360f69fa694f9626b04b2dd83007c"
+    },
+    {
+      "path": "cases/case9_error_result.json",
+      "protocol_revision": "2026-07-28",
+      "tool": "get_forecast",
+      "proposal": "fragments",
+      "fragments": 6,
+      "terminal": true,
+      "response": "complete",
+      "description": "The same admitted arguments answered with a tool execution error: a result, `resultType: complete`, with `isError: true`, carrying error content as feedback for the model.",
+      "source_kind": "synthetic",
+      "expect": {
+        "parser": "accepted",
+        "parser_code": null,
+        "schema": "passed",
+        "admission": "allowed",
+        "dispatch": "sent",
+        "interaction": "error",
+        "result": "available",
+        "outcome": "failed"
+      },
+      "sha256": "0262e08b9316c3a94186dcfbbbf57ea694dea40b065b1d6550e496d0d055a43e"
+    }
+  ]
+}

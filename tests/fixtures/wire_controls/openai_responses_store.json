@@ -1,0 +1,8 @@
+{
+  "source": "OpenAI Responses create, retrieved 2026-11-21. https://developers.openai.com/api/reference/resources/responses/methods/create",
+  "expressed": {"model":"gpt-4o","input":"Hello","store":false},
+  "dropped": {"model":"gpt-4o","input":"Hello"},
+  "changed": {"model":"gpt-4o","input":"Hello","store":true},
+  "collision_extra": {"store":false},
+  "conflicting_extra": {"store":true}
+}

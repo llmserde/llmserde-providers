@@ -1,0 +1,364 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publication-ci:
+    needs: prepare
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      - name: Require successful exact-source CI and substantive steps
+        run: python scripts/release-guards.py ci
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: publication-ci-evidence
+          path: publication-ci-evidence.json
+          if-no-files-found: error
+
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      refs: ${{ steps.plan.outputs.refs }}
+      version: ${{ steps.plan.outputs.version }}
+      python_version: ${{ steps.plan.outputs.python_version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      - name: Validate tagged release plan
+        id: plan
+        run: python scripts/verify-release.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-source-manifest
+          path: release-resolved.json
+
+  verify:
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          path: llmserde-providers
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          repository: llmserde/llmserde
+          path: llmserde
+          ref: ${{ fromJSON(needs.prepare.outputs.refs)['llmserde'] }}
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          repository: llmserde/llmserde-jsonschema
+          path: llmserde-jsonschema
+          ref: ${{ fromJSON(needs.prepare.outputs.refs)['llmserde-jsonschema'] }}
+      - uses: dtolnay/rust-toolchain@d1031067263f94b142dd6c0ce24c5eb9d02d52a0
+        with:
+          toolchain: stable
+      - name: Verify frozen source set and package
+        working-directory: llmserde-providers
+        run: |
+          python3 scripts/verify-release.py --check-siblings
+          cargo test --locked --all-features
+          cargo clippy --locked --all-features --all-targets -- -D warnings
+          cargo fmt --all --check
+          rustup toolchain install 1.88 --profile minimal
+          cargo +1.88 build --locked --all-features
+          cargo package --locked
+          mkdir -p packaged
+          tar -xzf "target/package/llmserde-providers-${VERSION}.crate" -C packaged
+          cargo build --locked --all-features --manifest-path "packaged/llmserde-providers-${VERSION}/Cargo.toml"
+          cargo test --locked --all-features --lib --manifest-path "packaged/llmserde-providers-${VERSION}/Cargo.toml"
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: verified-crate
+          path: llmserde-providers/target/package/*.crate
+
+  publish:
+    needs: [prepare, verify, publication-ci]
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          path: llmserde-providers
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          repository: llmserde/llmserde
+          path: llmserde
+          ref: ${{ fromJSON(needs.prepare.outputs.refs)['llmserde'] }}
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          repository: llmserde/llmserde-jsonschema
+          path: llmserde-jsonschema
+          ref: ${{ fromJSON(needs.prepare.outputs.refs)['llmserde-jsonschema'] }}
+      - uses: dtolnay/rust-toolchain@d1031067263f94b142dd6c0ce24c5eb9d02d52a0
+        with:
+          toolchain: stable
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: verified-crate
+          path: verified
+      - name: Confirm the publish archive matches verification
+        working-directory: llmserde-providers
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          cargo package --locked
+          cmp "target/package/llmserde-providers-${VERSION}.crate" "../verified/llmserde-providers-${VERSION}.crate"
+      - uses: rust-lang/crates-io-auth-action@c6f97d42243bad5fab37ca0427f495c86d5b1a18 # v1.0.5
+        id: auth
+      - run: cargo publish --locked
+        working-directory: llmserde-providers
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+
+  sbom:
+    name: SBOM and provenance
+    needs: [prepare, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          path: llmserde-providers
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          repository: llmserde/llmserde
+          path: llmserde
+          ref: ${{ fromJSON(needs.prepare.outputs.refs)['llmserde'] }}
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          repository: llmserde/llmserde-jsonschema
+          path: llmserde-jsonschema
+          ref: ${{ fromJSON(needs.prepare.outputs.refs)['llmserde-jsonschema'] }}
+      - uses: dtolnay/rust-toolchain@d1031067263f94b142dd6c0ce24c5eb9d02d52a0
+        with:
+          toolchain: stable
+      # A CycloneDX SBOM lists every crate that ends up in the build, so a
+      # downstream advisory can be matched against a release without rebuilding
+      # it. Published as a release asset rather than kept internally.
+      - name: Generate CycloneDX SBOM
+        working-directory: llmserde-providers
+        run: |
+          cargo install cargo-cyclonedx --version 0.5.9 --locked
+          cargo cyclonedx --format json --all-features
+          mkdir -p dist
+          find . -name '*.cdx.json' -not -path './dist/*' -exec cp {} dist/ \;
+          ls -l dist
+      # The conformance corpus ships as a release asset in its own right.
+      # It is language-neutral by construction -- plain JSON, expectations
+      # written from vendor contracts rather than from this implementation --
+      # so a TypeScript or Python client can replay it against their own
+      # decoder without taking a Rust dependency. A copy behind `git clone` is
+      # a test fixture; a versioned, checksummed download is a dataset.
+      - name: Package the conformance corpus
+        working-directory: llmserde-providers
+        run: |
+          set -euo pipefail
+          python3 scripts/build-conformance-index.py --check
+          version="${GITHUB_REF_NAME#v}"
+          python3 scripts/package-conformance.py --version "${version}" --out dist
+          tar --list --file "dist/llmserde-conformance-${version}.tar.gz"
+      - name: Checksums
+        working-directory: llmserde-providers/dist
+        run: sha256sum -- * > SHA256SUMS
+      # Signed provenance binding these artifacts to this workflow run, so a
+      # consumer can verify where they came from.
+      - name: Refuse divergent existing release assets
+        if: github.event_name == 'push'
+        working-directory: llmserde-providers
+        run: python3 scripts/release-guards.py assets --directory dist --tag "$TAG"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+      - uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
+        with:
+          subject-path: llmserde-providers/dist/*
+      # Handed to `conformance-mirror` as the exact bytes attested above.
+      # Re-packing the corpus in that job instead would be one line shorter and
+      # would let the mirror and the release asset drift apart without either
+      # side reporting it -- which is the one failure a dataset mirror must not
+      # have, since the whole proposition is "this is the same corpus".
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: conformance-corpus
+          path: llmserde-providers/dist/llmserde-conformance-*.tar.gz
+          if-no-files-found: error
+          retention-days: 1
+      - name: Attach to the release
+        if: github.event_name == 'push'
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
+        with:
+          overwrite_files: false
+          fail_on_unmatched_files: true
+          files: llmserde-providers/dist/*
+
+  # The corpus stays canonical in this repository: the crate's own tests read
+  # it, and it ships inside the crates.io tarball. This is a distribution
+  # mirror, not a move. It exists because the audience for a dataset is people
+  # who do not want a Rust checkout to get at it -- a TypeScript or Python
+  # client replaying these cases should be able to `git clone` the corpus and
+  # nothing else.
+  conformance-mirror:
+    name: Mirror the conformance corpus
+    needs: sbom
+    # Tag pushes only. The mirror is versioned off the tag, and on a
+    # workflow_dispatch run GITHUB_REF_NAME is a branch name, which would
+    # publish a commit claiming to be version "main".
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    # The mirror write token is a release-environment secret, so only this
+    # reviewed tag job can read it.
+    environment: release
+    # Read the source license; a separate identity writes only to the mirror.
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: conformance-corpus
+          path: incoming
+      # Only for LICENSE-MIT and LICENSE-APACHE. They are not part of the
+      # corpus -- `conformance/` carries no licence files because in this
+      # repository the crate's do the job -- but a standalone dataset
+      # repository with no licence text is one nobody can safely vendor.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          path: llmserde-providers
+      - name: Publish the corpus to the mirror repository
+        env:
+          MIRROR_REPO: llmserde/llmserde-conformance
+          MIRROR_TOKEN: ${{ secrets.CONFORMANCE_MIRROR_TOKEN }}
+          SOURCE_REPO: ${{ github.repository }}
+          SOURCE_SHA: ${{ github.sha }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "${MIRROR_TOKEN}" ]; then
+            echo "CONFORMANCE_MIRROR_TOKEN is unset. It needs contents:write on" >&2
+            echo "${MIRROR_REPO}; the run's own token cannot write there." >&2
+            exit 1
+          fi
+
+          work="${PWD}"
+          version="${TAG#v}"
+
+          tarball="$(find incoming -name 'llmserde-conformance-*.tar.gz' | head -n 1)"
+          if [ -z "${tarball}" ]; then
+            echo "no conformance tarball in the artifact from the sbom job" >&2
+            exit 1
+          fi
+          digest="$(sha256sum "${tarball}" | cut -d ' ' -f 1)"
+
+          mkdir -p unpacked
+          tar --extract --gzip --file "${tarball}" --directory unpacked
+          corpus="${work}/unpacked/llmserde-conformance-${version}"
+          if [ ! -d "${corpus}" ]; then
+            echo "tarball does not contain llmserde-conformance-${version}/" >&2
+            exit 1
+          fi
+
+          # `git clone`, not actions/checkout: the mirror starts out with no
+          # commits, and checkout fails outright on a repository with no
+          # branch to resolve. clone lands on the unborn default branch and
+          # carries on, so the first release bootstraps the repository and
+          # every later one updates it, through the same code path.
+          git clone "https://x-access-token:${MIRROR_TOKEN}@github.com/${MIRROR_REPO}.git" \
+            "${work}/mirror"
+          git -C "${work}/mirror" config user.name 'github-actions[bot]'
+          git -C "${work}/mirror" config user.email \
+            '41898282+github-actions[bot]@users.noreply.github.com'
+
+          # Replace rather than merge. A case withdrawn upstream -- because the
+          # vendor changed and the expectation was wrong -- has to disappear
+          # here too, or the mirror keeps serving an assertion about a provider
+          # that is no longer true.
+          find "${work}/mirror" -mindepth 1 -maxdepth 1 -not -name .git \
+            -exec rm -rf {} +
+          cp -R "${corpus}/." "${work}/mirror/"
+          cp "${work}/llmserde-providers/LICENSE-MIT" \
+             "${work}/llmserde-providers/LICENSE-APACHE" "${work}/mirror/"
+
+          # The archive already contains the rendered standalone README.
+          # Copy its exact bytes, as exercised in private distribution rehearsals.
+          cmp "${corpus}/README.md" "${work}/mirror/README.md"
+
+          # What the mirror promises to carry. Asserted rather than assumed,
+          # because the packaging step upstream could stop including any of it
+          # and the push would still succeed.
+          for required in \
+            case.schema.json report.schema.json index.json vendor-contracts.json \
+            provider-registry.json provider-registry.schema.json \
+            examples/replay.py transcripts README.md \
+            LICENSE-MIT LICENSE-APACHE
+          do
+            if [ ! -e "${work}/mirror/${required}" ]; then
+              echo "mirror is missing ${required}" >&2
+              exit 1
+            fi
+          done
+
+          git -C "${work}/mirror" add --all
+          # Fail before any remote write if a version already names other bytes.
+          python3 "${work}/llmserde-providers/scripts/release-guards.py" mirror-tag \
+            --directory "${work}/mirror" --tag "${TAG}"
+          if git -C "${work}/mirror" diff --cached --quiet; then
+            echo "mirror already matches ${TAG}; nothing to commit"
+          else
+            git -C "${work}/mirror" commit --message \
+              "Mirror the conformance corpus at ${TAG}
+
+          Published from ${SOURCE_REPO}@${SOURCE_SHA}.
+          Release asset llmserde-conformance-${version}.tar.gz, sha256 ${digest}."
+          fi
+          git -C "${work}/mirror" push origin HEAD:refs/heads/main
+
+          # Re-running a release must not fail on an existing tag, and must not
+          # move one either: a consumer who pinned it would silently get
+          # different bytes.
+          if git -C "${work}/mirror" rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
+            echo "tag ${TAG} already exists in the mirror; leaving it as it is"
+          else
+            git -C "${work}/mirror" tag --annotate "${TAG}" \
+              --message "llmserde conformance corpus ${version}"
+            git -C "${work}/mirror" push origin "refs/tags/${TAG}"
+          fi

@@ -1,0 +1,48 @@
+{
+  "format_version": 1,
+  "protocol_revision": "2026-07-28",
+  "tool": {
+    "name": "get_regional_forecast",
+    "input_schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "RegionalForecastArgs",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "region": {
+          "$ref": "https://schemas.invalid/llmserde/boundary/region.json"
+        },
+        "days": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 14
+        }
+      },
+      "required": [
+        "region",
+        "days"
+      ]
+    }
+  },
+  "proposal": {
+    "arguments": "{\"region\":\"northeast\",\"days\":3}"
+  },
+  "description": "A `$ref` below the root pointing at a document that is not in the registry: the schema the server advertised cannot be enforced offline.",
+  "source": {
+    "kind": "synthetic",
+    "origin": "Authored for this suite from JSON Schema 2020-12 core, section on `$ref` and dynamic resolution, and from the MCP tool `inputSchema` field; the target URI is deliberately unresolvable (`.invalid`, RFC 2606)",
+    "dated": "2026-09-15"
+  },
+  "expect": {
+    "parser": {
+      "status": "accepted"
+    },
+    "schema": "not_run",
+    "admission": "refused",
+    "dispatch": "not_sent",
+    "interaction": "not_started",
+    "result": "unavailable",
+    "outcome": "none",
+    "reason": "The arguments parse, but `$ref` below the schema root names a document no offline registry holds, so the advertised schema cannot be enforced at all: the schema stage is `not_run`, not `passed`. A boundary that admits an unenforceable schema has dropped the check, and a projection that strips the unresolved reference drops it more quietly."
+  }
+}

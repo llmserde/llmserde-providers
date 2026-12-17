@@ -1,0 +1,540 @@
+{
+  "format_version": 1,
+  "reviewed_declarations": {
+    "google": {
+      "repository": "googleapis/go-genai",
+      "revision": "5f4fcf05e2d0533830799dcc90796423d662d707",
+      "path": "types.go",
+      "sha256": "e715591a6566daf27b18aca32915b913c33bfff989d60194bff0c049148f95b7",
+      "scope": "Part, FunctionCall, FunctionResponse, usage tier and request settings. Synthetic tests cover signed text, complete function calls and unsupported media modifiers."
+    },
+    "mistral": {
+      "repository": "mistralai/client-python",
+      "revision": "6e9e31ac6f982c1fdfe177787ded223f458c9f69",
+      "path": "docs/models/usageinfo.md",
+      "sha256": "19f355ad6cc56d227d42c1f65031e6f6bab6616f69e1f73657047956d550978d",
+      "scope": "UsageInfo.prompt_tokens_details declaration. Synthetic controls distinguish an object, null and absence."
+    },
+    "anthropic-tool-result": {
+      "repository": "anthropics/anthropic-sdk-python",
+      "revision": "aa42e66e3bee28e1786f4dc652973fd5d3689765",
+      "path": "src/anthropic/types/tool_result_block_param.py",
+      "sha256": "752a9a259415380a67079da34daa9423767939ab848666f647d21cc854f038bc",
+      "scope": "Native tool results with status. Extended blocks are preserved as opaque JSON."
+    },
+    "openai-items": {
+      "repository": "openai/openai-python",
+      "revision": "483af36fe85320b20a20b4d59710e2787c0ca488",
+      "path": "src/openai/types/responses/response_output_item.py",
+      "sha256": "1153f52df8f7f87e63843c76af8319486627249e74c01102a99fdad54f6885e1",
+      "scope": "Response output union. Synthetic cases check opaque retention for eight deadline, time, clock and video item variants."
+    },
+    "mistral-request": {
+      "repository": "mistralai/client-python",
+      "revision": "5af31d9b22a108478afafe9c9347c725fb918c07",
+      "path": "docs/models/chatcompletionrequest.md",
+      "sha256": "b96bed6cee3743c837117c1fdfd4d4a02e31e5b424f6467ce52fb284a7229244",
+      "scope": "Request fields including watermarking and service tier. Serialization tests do not establish service eligibility."
+    }
+  },
+  "surfaces": [
+    {
+      "id": "openai-chat",
+      "name": "OpenAI",
+      "surface": "Chat Completions v1",
+      "kind": "native_codec",
+      "source": "src/providers/openai.rs",
+      "evidence": [
+        {
+          "kind": "fixture",
+          "detail": "Chat tool arguments and repeated stream deltas.",
+          "source": "conformance/transcripts/openai/stream_repeated_token.json"
+        },
+        {
+          "kind": "sdk_replay",
+          "detail": "OpenAI Python 3.10.0 parsed seven selected Chat fixtures via in-memory HTTP. The other 23 corpus cases were not run by this bridge.",
+          "source": "conformance/examples/openai_sdk/README.md"
+        }
+      ],
+      "limit": "The seven inputs span four serving implementations. First-party SDK replay establishes neither live service behavior nor independent adoption.",
+      "roadmap": "E01",
+      "next": "Report the model, reasoning effort and one accepted and one truncated tool call."
+    },
+    {
+      "id": "openai-responses",
+      "name": "OpenAI",
+      "surface": "Responses v1",
+      "kind": "native_codec",
+      "source": "src/responses/mod.rs",
+      "evidence": [
+        {
+          "kind": "fixture",
+          "detail": "Native output items, interleaved events and truncated arguments.",
+          "source": "conformance/transcripts/openai_responses/stream_truncated_function_call.json"
+        },
+        {
+          "kind": "fixture",
+          "detail": "Eight additional output items retained as opaque JSON in whole replies and individual output_item.done events.",
+          "source": "tests/december_contracts.rs"
+        }
+      ],
+      "limit": "The SDK watch checks union membership. It does not execute tools or verify complete stream lifecycles.",
+      "roadmap": "E03",
+      "next": "Check explicit strictness and a multi-item continuation. Record which final message supplied the answer.",
+      "review": "openai-items"
+    },
+    {
+      "id": "anthropic-messages",
+      "name": "Anthropic",
+      "surface": "Messages 2023-06-01",
+      "kind": "native_codec",
+      "source": "src/providers/anthropic.rs",
+      "evidence": [
+        {
+          "kind": "fixture",
+          "detail": "Thinking, signature deltas, message termination and tool use.",
+          "source": "conformance/transcripts/anthropic/stream_thinking_and_signature.json"
+        },
+        {
+          "kind": "historical_deployment",
+          "detail": "15 October 2026 · claude-haiku-5-5. Eight Messages requests, thinking disabled, including an inert continuation and truncation.",
+          "source": "PROVIDER_MAINTENANCE.md#anthropic-messages-deployment-observation",
+          "date": "2026-10-15"
+        },
+        {
+          "kind": "fixture",
+          "detail": "Native tool results preserve running, completed and failed status. The application owns the async wait lifecycle.",
+          "source": "tests/december_contracts.rs"
+        },
+        {
+          "kind": "fixture",
+          "detail": "One output_config carries both schema and effort. Conflicting formats fail before transmission.",
+          "source": "tests/anthropic_output_config.rs"
+        }
+      ],
+      "limit": "The historical run retained canonical captures. Its raw receipt is private. The managed agent and Claude Code surfaces are outside this observation.",
+      "roadmap": "L05",
+      "next": "Check schema plus effort on a named model, then a completed tool turn and a refusal.",
+      "review": "anthropic-tool-result"
+    },
+    {
+      "id": "google-generate-content",
+      "name": "Google Gemini",
+      "surface": "GenerateContent v1beta",
+      "kind": "native_codec",
+      "source": "src/providers/google.rs",
+      "evidence": [
+        {
+          "kind": "fixture",
+          "detail": "Signed text, native call IDs and ordered parallel tool results in complete and accumulated replies. Incomplete signed turns fail replay.",
+          "source": "tests/google_conversion.rs"
+        },
+        {
+          "kind": "fixture",
+          "detail": "Native usage retains serviceTier. Unsupported cache and logging settings fail explicitly.",
+          "source": "tests/december_contracts.rs"
+        },
+        {
+          "kind": "fixture",
+          "detail": "GenerateContent v1beta JSON requests use responseFormat.text. Tests cover legacy JSON inputs, filtered candidates, prompt blocks, usage-only frames and argumentless calls.",
+          "source": "tests/google_generate_content.rs"
+        }
+      ],
+      "limit": "Replay requires intact assistant metadata and ordered tool results. Compound media, server toolCall Parts, partial arguments and automatic continuation remain unsupported.",
+      "roadmap": "G01",
+      "next": "Check responseFormat.text on a named model. Separately replay a signed call through the last Part and record a filtered or incomplete control.",
+      "review": "google"
+    },
+    {
+      "id": "mistral-chat",
+      "name": "Mistral",
+      "surface": "Chat Completions v1",
+      "kind": "native_codec",
+      "source": "src/providers/mistral.rs",
+      "evidence": [
+        {
+          "kind": "fixture",
+          "detail": "Opaque usage.prompt_tokens_details on the tested native, canonical and accumulated paths.",
+          "source": "tests/mistral_metadata.rs"
+        },
+        {
+          "kind": "fixture",
+          "detail": "Watermarking and service-tier options serialize via extras, including omitted and false values.",
+          "source": "tests/december_contracts.rs"
+        },
+        {
+          "kind": "fixture",
+          "detail": "Whole and streamed thinking lists separate reasoning from answer text. Mixed events, null tool lists and malformed chunks have controls.",
+          "source": "tests/mistral_reasoning.rs"
+        }
+      ],
+      "limit": "Text inside thinking is supported. Reference chunks fail. For exact multi-turn replay keep the native frames, including signature and closed fields.",
+      "roadmap": "L05",
+      "next": "Check Large 4 with an explicit reasoning effort. Compare whole and streamed answers across the thinking-to-text transition.",
+      "review": "mistral"
+    },
+    {
+      "id": "ollama-native",
+      "name": "Ollama",
+      "surface": "Native /api/chat · NDJSON",
+      "kind": "native_codec",
+      "source": "src/providers/ollama.rs",
+      "evidence": [
+        {
+          "kind": "fixture",
+          "detail": "Terminal native NDJSON and whole tool calls.",
+          "source": "conformance/transcripts/ollama/native_stream.json"
+        },
+        {
+          "kind": "historical_deployment",
+          "detail": "13 October 2026 · Ollama 0.33.3, Qwen3:8b Q4_K_M, Vulkan and NDJSON.",
+          "source": "https://github.com/llmserde/llmserde-client/blob/eff26efd87b3ad4a21ed31c9e5712b49c3617930/docs/TRANSPORT-VERIFICATION.md#local-qwen-matrix-13-october-2026",
+          "date": "2026-10-13"
+        },
+        {
+          "kind": "fixture",
+          "detail": "Native and locally assigned tool IDs remain distinct across full replies, NDJSON frames and replay.",
+          "source": "tests/ollama_native_identity.rs"
+        }
+      ],
+      "limit": "The recorded outcome belongs to this engine, model and configuration.",
+      "roadmap": "L01",
+      "next": "Replay a native terminal event on an identified Ollama deployment."
+    },
+    {
+      "id": "ollama-compatible",
+      "name": "Ollama",
+      "surface": "Compatible Chat /v1 · SSE",
+      "kind": "compatible_codec",
+      "source": "src/providers/ollama.rs",
+      "evidence": [
+        {
+          "kind": "fixture",
+          "detail": "Reasoning and continuation on the compatible Chat route.",
+          "source": "tests/ollama_compatible_reasoning.rs"
+        },
+        {
+          "kind": "historical_deployment",
+          "detail": "13 October 2026 · Ollama 0.33.3, Qwen3:8b Q4_K_M, Vulkan and SSE.",
+          "source": "https://github.com/llmserde/llmserde-client/blob/eff26efd87b3ad4a21ed31c9e5712b49c3617930/docs/TRANSPORT-VERIFICATION.md#local-qwen-matrix-13-october-2026",
+          "date": "2026-10-13"
+        }
+      ],
+      "limit": "This surface has adapter regressions and a historical run. The native NDJSON corpus case measures a different route.",
+      "roadmap": "L05",
+      "next": "Contribute a compatible Chat reasoning/history regression."
+    },
+    {
+      "id": "vllm-chat",
+      "name": "vLLM",
+      "surface": "Compatible Chat /v1 · SSE",
+      "kind": "compatible_codec",
+      "source": "src/providers/vllm.rs",
+      "evidence": [
+        {
+          "kind": "fixture",
+          "detail": "Named reasoning fields and fragmented tool arguments.",
+          "source": "conformance/transcripts/vllm/stream_reasoning_tool_call.json"
+        },
+        {
+          "kind": "historical_deployment",
+          "detail": "13 October 2026 · vLLM 0.31.0+rocm723, Qwen/Qwen3-4B BF16, ROCm 7.2.3.",
+          "source": "https://github.com/llmserde/llmserde-client/blob/eff26efd87b3ad4a21ed31c9e5712b49c3617930/docs/TRANSPORT-VERIFICATION.md#local-qwen-matrix-13-october-2026",
+          "date": "2026-10-13"
+        }
+      ],
+      "limit": "Coverage depends on the server, model, parsers and chat template. The canonical captures are not original HTTP bytes.",
+      "roadmap": "L05",
+      "next": "Submit one metadata-retention case with the server version and template."
+    },
+    {
+      "id": "llamacpp-chat",
+      "name": "llama.cpp",
+      "surface": "Compatible Chat /v1 · SSE",
+      "kind": "compatible_codec",
+      "source": "src/providers/llama_cpp.rs",
+      "evidence": [
+        {
+          "kind": "fixture",
+          "detail": "Native timing fields on the selected Chat path.",
+          "source": "conformance/transcripts/llama_cpp/response_with_timings.json"
+        },
+        {
+          "kind": "historical_deployment",
+          "detail": "13 October 2026 · upstream llama.cpp 411d548515017ca75c2a12c39659b6e7e1551dd7, Qwen3 8B Q4_K_M GGUF, Vulkan.",
+          "source": "https://github.com/llmserde/llmserde-client/blob/eff26efd87b3ad4a21ed31c9e5712b49c3617930/docs/TRANSPORT-VERIFICATION.md#local-qwen-matrix-13-october-2026",
+          "date": "2026-10-13"
+        }
+      ],
+      "limit": "The upstream run is distinct from the earlier Ollama-bundled llama-server observation.",
+      "roadmap": "L05",
+      "next": "Contribute an identified server, model and expected timing or streaming observation."
+    },
+    {
+      "id": "omlx-chat",
+      "name": "oMLX",
+      "surface": "Local compatible Chat",
+      "kind": "client_profile",
+      "source": "https://github.com/llmserde/llmserde-client/blob/eff26efd87b3ad4a21ed31c9e5712b49c3617930/docs/OMLX.md",
+      "evidence": [
+        {
+          "kind": "fixture",
+          "detail": "Source-derived reasoning, null-content and tool-call controls.",
+          "source": "tests/omlx_wire_tests.rs"
+        }
+      ],
+      "limit": "The profile uses the shared Chat codec. The client does not expose the successful-response warning header when schema generation falls back.",
+      "roadmap": "L03",
+      "next": "Contribute an identified oMLX server and model with its schema-fallback observation."
+    },
+    {
+      "id": "hugging-face-chat",
+      "name": "Hugging Face",
+      "surface": "Inference Providers · compatible Chat",
+      "kind": "client_profile",
+      "source": "https://github.com/llmserde/llmserde-client/blob/eff26efd87b3ad4a21ed31c9e5712b49c3617930/docs/HUGGING_FACE.md",
+      "evidence": [
+        {
+          "kind": "loopback",
+          "detail": "Model and upstream forwarding on the configured HTTP route.",
+          "source": "https://github.com/llmserde/llmserde-client/blob/eff26efd87b3ad4a21ed31c9e5712b49c3617930/tests/hugging_face.rs"
+        }
+      ],
+      "limit": "The serving upstream and selected model matter. Responses beta is a separate surface.",
+      "roadmap": "P01",
+      "next": "Identify the upstream and model in a reproduction."
+    },
+    {
+      "id": "qwen-chat",
+      "name": "Qwen",
+      "surface": "Alibaba Model Studio · compatible Chat",
+      "kind": "client_profile",
+      "source": "https://github.com/llmserde/llmserde-client/blob/eff26efd87b3ad4a21ed31c9e5712b49c3617930/docs/QWEN_KIMI.md",
+      "evidence": [
+        {
+          "kind": "loopback",
+          "detail": "Region paths, fragmented tool arguments and textless encrypted continuation. Conflicting values suppress replay even after a normal stop.",
+          "source": "https://github.com/llmserde/llmserde-client/blob/eff26efd87b3ad4a21ed31c9e5712b49c3617930/tests/qwen_kimi.rs"
+        }
+      ],
+      "limit": "Local Qwen weights run in another engine do not qualify this hosted endpoint.",
+      "roadmap": "P02",
+      "next": "Confirm region and model. Replay a summarized tool turn with its opaque continuation and report whether the next turn succeeded."
+    },
+    {
+      "id": "kimi-chat",
+      "name": "Kimi",
+      "surface": "Moonshot · compatible Chat",
+      "kind": "client_profile",
+      "source": "https://github.com/llmserde/llmserde-client/blob/eff26efd87b3ad4a21ed31c9e5712b49c3617930/docs/QWEN_KIMI.md",
+      "evidence": [
+        {
+          "kind": "loopback",
+          "detail": "K3.1 Pro request options, streamed reasoning and tool-result continuation. Filtered and truncated replies retain their stop reasons.",
+          "source": "https://github.com/llmserde/llmserde-client/blob/eff26efd87b3ad4a21ed31c9e5712b49c3617930/tests/qwen_kimi.rs"
+        }
+      ],
+      "limit": "Model-specific capability and live enforcement remain unverified.",
+      "roadmap": "P03",
+      "next": "On K3.1 Pro omit the thinking switch. Confirm the full assistant reasoning and tool result survive a second turn."
+    },
+    {
+      "id": "deepseek-chat",
+      "name": "DeepSeek",
+      "surface": "Documented compatible Chat endpoint",
+      "kind": "documented_target",
+      "source": "https://github.com/llmserde/llmserde/blob/ad2205d4014af698e00830ed74ef6c04a8d9ca49/examples/deepseek_openai_compatible.rs",
+      "evidence": [
+        {
+          "kind": "fixture",
+          "detail": "Local example checks require the requested object and completion. Truncated, filtered, refused and blank responses fail.",
+          "source": "https://github.com/llmserde/llmserde/blob/ad2205d4014af698e00830ed74ef6c04a8d9ca49/tests/hosted_examples.rs"
+        }
+      ],
+      "limit": "Required function selection needs non-thinking mode. Check the selected model before using the example.",
+      "roadmap": "L05",
+      "next": "Record the model, JSON mode and a separate required-tool request with thinking disabled. Check blank output and terminal filtering."
+    },
+    {
+      "id": "openrouter-chat",
+      "name": "OpenRouter",
+      "surface": "Documented compatible Chat endpoint",
+      "kind": "documented_target",
+      "source": "https://github.com/llmserde/llmserde/blob/ad2205d4014af698e00830ed74ef6c04a8d9ca49/examples/openrouter_openai_compatible.rs",
+      "evidence": [
+        {
+          "kind": "fixture",
+          "detail": "Stream replay keeps ordered reasoning_details with tool calls. The accumulator reports invalid sequences per choice.",
+          "source": "tests/openrouter_reasoning_details.rs"
+        },
+        {
+          "kind": "fixture",
+          "detail": "Local example checks require the requested object and completion. Truncated, filtered, refused and blank responses fail.",
+          "source": "https://github.com/llmserde/llmserde/blob/ad2205d4014af698e00830ed74ef6c04a8d9ca49/tests/hosted_examples.rs"
+        },
+        {
+          "kind": "fixture",
+          "detail": "Synthetic smoke controls check stop reasons, object shape and complete search_code arguments. The real deployment tests are opt-in.",
+          "source": "tests/hosted_completion.rs"
+        }
+      ],
+      "limit": "The upstream and route matter. Check has_invalid_reasoning_details before replay. A locally reconstructed history has no proof of upstream acceptance.",
+      "roadmap": "L05",
+      "next": "Report the route, upstream model and whether ordered reasoning blocks survive a streamed tool continuation."
+    },
+    {
+      "id": "groq-chat",
+      "name": "Groq",
+      "surface": "Documented compatible Chat endpoint",
+      "kind": "documented_target",
+      "source": "https://github.com/llmserde/llmserde/blob/ad2205d4014af698e00830ed74ef6c04a8d9ca49/examples/groq_openai_compatible.rs",
+      "evidence": [
+        {
+          "kind": "fixture",
+          "detail": "Local example checks require the requested object and completion. Truncated, filtered, refused and blank responses fail.",
+          "source": "https://github.com/llmserde/llmserde/blob/ad2205d4014af698e00830ed74ef6c04a8d9ca49/tests/hosted_examples.rs"
+        },
+        {
+          "kind": "fixture",
+          "detail": "Synthetic smoke controls check stop reasons, object shape and complete search_code arguments. The real deployment tests are opt-in.",
+          "source": "tests/hosted_completion.rs"
+        }
+      ],
+      "limit": "Endpoint configuration gives no model-level tool or schema guarantee.",
+      "roadmap": "L05",
+      "next": "Check max_completion_tokens on the selected model. Test schema support and tool selection separately."
+    },
+    {
+      "id": "xai-chat",
+      "name": "xAI",
+      "surface": "Documented compatible Chat endpoint",
+      "kind": "documented_target",
+      "source": "https://github.com/llmserde/llmserde/blob/ad2205d4014af698e00830ed74ef6c04a8d9ca49/examples/xai_openai_compatible.rs",
+      "evidence": [
+        {
+          "kind": "fixture",
+          "detail": "Local example checks require the requested object and completion. Truncated, filtered, refused and blank responses fail.",
+          "source": "https://github.com/llmserde/llmserde/blob/ad2205d4014af698e00830ed74ef6c04a8d9ca49/tests/hosted_examples.rs"
+        },
+        {
+          "kind": "fixture",
+          "detail": "Synthetic smoke controls check stop reasons, object shape and complete search_code arguments. The real deployment tests are opt-in.",
+          "source": "tests/hosted_completion.rs"
+        }
+      ],
+      "limit": "The separate Responses surface is outside this Chat target.",
+      "roadmap": "L05",
+      "next": "Check the visible output cap and tool completion for the named Chat model. Record the finish reason."
+    },
+    {
+      "id": "together-chat",
+      "name": "Together AI",
+      "surface": "Documented compatible Chat endpoint",
+      "kind": "documented_target",
+      "source": "https://github.com/llmserde/llmserde/blob/ad2205d4014af698e00830ed74ef6c04a8d9ca49/examples/together_openai_compatible.rs",
+      "evidence": [
+        {
+          "kind": "fixture",
+          "detail": "Local example checks require the requested object and completion. Truncated, filtered, refused and blank responses fail.",
+          "source": "https://github.com/llmserde/llmserde/blob/ad2205d4014af698e00830ed74ef6c04a8d9ca49/tests/hosted_examples.rs"
+        },
+        {
+          "kind": "fixture",
+          "detail": "Synthetic smoke controls check stop reasons, object shape and complete search_code arguments. The real deployment tests are opt-in.",
+          "source": "tests/hosted_completion.rs"
+        }
+      ],
+      "limit": "The model ID and extra request controls are deployment-specific.",
+      "roadmap": "L05",
+      "next": "Identify a current model and a control showing whether the service honors the requested parameter."
+    },
+    {
+      "id": "cohere-chat",
+      "name": "Cohere",
+      "surface": "Documented compatible Chat endpoint",
+      "kind": "documented_target",
+      "source": "https://github.com/llmserde/llmserde/blob/ad2205d4014af698e00830ed74ef6c04a8d9ca49/examples/cohere_openai_compatible.rs",
+      "evidence": [
+        {
+          "kind": "fixture",
+          "detail": "Local example checks require the requested object and completion. Truncated, filtered, refused and blank responses fail.",
+          "source": "https://github.com/llmserde/llmserde/blob/ad2205d4014af698e00830ed74ef6c04a8d9ca49/tests/hosted_examples.rs"
+        },
+        {
+          "kind": "fixture",
+          "detail": "Synthetic smoke controls check stop reasons, object shape and complete search_code arguments. The real deployment tests are opt-in.",
+          "source": "tests/hosted_completion.rs"
+        }
+      ],
+      "limit": "The example offers a tool without forcing selection. A text response can be valid API behavior but cannot qualify the tool path.",
+      "roadmap": "L05",
+      "next": "Check the JSON object with its sibling schema. Record whether the model actually selected the offered tool."
+    },
+    {
+      "id": "lm-studio",
+      "name": "LM Studio",
+      "surface": "Local Chat profile",
+      "kind": "open_target",
+      "source": "https://github.com/llmserde/llmserde/blob/ad2205d4014af698e00830ed74ef6c04a8d9ca49/docs/ROADMAP.md",
+      "evidence": [],
+      "limit": "A loopback imitation cannot qualify an installed LM Studio server.",
+      "roadmap": "L02",
+      "next": "Bring a local model, server version and one stream/failure control."
+    },
+    {
+      "id": "sglang",
+      "name": "SGLang",
+      "surface": "Local compatible deployment",
+      "kind": "open_target",
+      "source": "https://github.com/llmserde/llmserde/blob/ad2205d4014af698e00830ed74ef6c04a8d9ca49/docs/ROADMAP.md",
+      "evidence": [],
+      "limit": "This is a proposed deployment profile.",
+      "roadmap": "P10",
+      "next": "Provide an identified server and a synthetic fixture usable offline."
+    },
+    {
+      "id": "azure-openai",
+      "name": "Azure OpenAI",
+      "surface": "Azure deployment, routing and credentials",
+      "kind": "open_target",
+      "source": "https://github.com/llmserde/llmserde/blob/ad2205d4014af698e00830ed74ef6c04a8d9ca49/docs/ROADMAP.md",
+      "evidence": [],
+      "limit": "The public OpenAI endpoint does not qualify Azure deployment names or token behavior.",
+      "roadmap": "C01",
+      "next": "Describe a deployment route and one authentication boundary using synthetic values."
+    },
+    {
+      "id": "amazon-bedrock",
+      "name": "Amazon Bedrock",
+      "surface": "Converse / ConverseStream",
+      "kind": "open_target",
+      "source": "https://github.com/llmserde/llmserde/blob/ad2205d4014af698e00830ed74ef6c04a8d9ca49/docs/ROADMAP.md",
+      "evidence": [],
+      "limit": "Native Converse and AWS authentication require separate design.",
+      "roadmap": "C02",
+      "next": "Map a documented lifecycle event to an independent expectation."
+    },
+    {
+      "id": "google-vertex",
+      "name": "Google Cloud Vertex AI",
+      "surface": "Project/location routing and cloud authentication",
+      "kind": "open_target",
+      "source": "https://github.com/llmserde/llmserde/blob/ad2205d4014af698e00830ed74ef6c04a8d9ca49/docs/ROADMAP.md",
+      "evidence": [],
+      "limit": "Gemini API-key GenerateContent coverage does not qualify Vertex routing or partial arguments.",
+      "roadmap": "C03",
+      "next": "Identify the Vertex route. Report partialArgs and willContinue separately from Gemini GenerateContent."
+    },
+    {
+      "id": "codex-harness",
+      "name": "Codex",
+      "surface": "SDK / app-server integration idea",
+      "kind": "agent_harness",
+      "source": "https://github.com/llmserde/llmserde/blob/ad2205d4014af698e00830ed74ef6c04a8d9ca49/docs/rfcs/0004-acceptance-report.md",
+      "evidence": [],
+      "limit": "A proposed consumer of structured results. The project has no implemented harness integration or adoption evidence.",
+      "roadmap": null,
+      "next": "Share an inert result and a lifecycle expectation that an acceptance record should express."
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+[package]
+name = "llmserde-providers-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2021"
+
+[workspace]
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+llmserde-providers = { path = "..", features = ["all-providers"] }
+serde_json = "1"
+
+[[bin]]
+name = "provider_deserialize"
+path = "fuzz_targets/provider_deserialize.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "wire_controls_check"
+path = "fuzz_targets/wire_controls_check.rs"
+test = false
+doc = false
+bench = false

@@ -1,0 +1,297 @@
+name: CI
+
+permissions:
+  contents: read
+
+on:
+  push:
+  pull_request:
+
+# CI checks out and verifies the immutable siblings in release/manifest.json.
+
+# One crate per repository, wired together with sibling `path` dependencies.
+# This repo needs llmserde-jsonschema (optional `schema` dependency) and
+# llmserde (dev-dependency), so both are cloned alongside it.
+# Public sibling checkouts use the read-only job token and immutable refs.
+
+jobs:
+  conformance-tooling:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install jsonschema==4.25.1
+      - name: Verify case schema parity
+        run: python scripts/test_case_schema_parity.py
+      - name: Test review controls
+        run: python scripts/test_review_hardening.py
+      - name: Test conformance replay
+        run: python scripts/test_replay.py
+
+  sdk-replay:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      - name: Install hash-locked SDK dependencies
+        run: python -m pip install --require-hashes -r conformance/examples/openai_sdk/requirements.lock
+      - name: Replay actual SDK and discriminate broken SDK outputs
+        run: |
+          python conformance/examples/openai_sdk/test_framing.py
+          python conformance/examples/openai_sdk/verify.py --out "$RUNNER_TEMP/sdk-controls"
+      - name: Validate scoped SDK evidence
+        run: |
+          python conformance/examples/replay.py --adapter conformance/examples/openai_sdk/adapter.py --reporter openai-python@3.10.0 --protocol openai_chat --dependency-lock conformance/examples/openai_sdk/requirements.lock --report "$RUNNER_TEMP/sdk-report.json"
+          python conformance/examples/validate_report.py "$RUNNER_TEMP/sdk-report.json" --protocol openai_chat --require-complete --execution "$RUNNER_TEMP/sdk-report.json.execution.json" --adapter conformance/examples/openai_sdk/adapter.py --dependency-lock conformance/examples/openai_sdk/requirements.lock
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        features:
+          - ""
+          - "all-providers"
+          - "all-providers,schema"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          path: llmserde-providers
+      - name: Validate frozen CI inputs
+        id: plan
+        working-directory: llmserde-providers
+        run: python3 scripts/ci-siblings.py
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          repository: llmserde/llmserde
+          path: llmserde
+          ref: ${{ fromJSON(steps.plan.outputs.refs)['llmserde'] }}
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          repository: llmserde/llmserde-jsonschema
+          path: llmserde-jsonschema
+          ref: ${{ fromJSON(steps.plan.outputs.refs)['llmserde-jsonschema'] }}
+      - name: Verify checked out sibling identities
+        working-directory: llmserde-providers
+        run: python3 scripts/ci-siblings.py --check-siblings
+      - uses: dtolnay/rust-toolchain@d1031067263f94b142dd6c0ce24c5eb9d02d52a0
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2
+        with:
+          workspaces: llmserde-providers
+      - name: Isolated downstream feature consumers
+        if: matrix.features == ''
+        working-directory: llmserde-providers
+        run: python3 scripts/verify-feature-consumers.py --providers . --schema ../llmserde-jsonschema --out "$RUNNER_TEMP/provider-consumers"
+      - name: Test
+        working-directory: llmserde-providers
+        run: |
+          if [ -n "${{ matrix.features }}" ]; then
+            cargo test --locked --features "${{ matrix.features }}"
+          else
+            cargo test --locked
+          fi
+      - name: Clippy
+        working-directory: llmserde-providers
+        run: |
+          if [ -n "${{ matrix.features }}" ]; then
+            cargo clippy --locked --features "${{ matrix.features }}" --all-targets -- -D warnings
+          else
+            cargo clippy --locked --all-targets -- -D warnings
+          fi
+      - name: Doc
+        working-directory: llmserde-providers
+        run: |
+          if [ -n "${{ matrix.features }}" ]; then
+            cargo doc --locked --no-deps --features "${{ matrix.features }}"
+          else
+            cargo doc --locked --no-deps
+          fi
+
+  msrv:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          path: llmserde-providers
+      - name: Validate frozen CI inputs
+        id: plan
+        working-directory: llmserde-providers
+        run: python3 scripts/ci-siblings.py
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          repository: llmserde/llmserde
+          path: llmserde
+          ref: ${{ fromJSON(steps.plan.outputs.refs)['llmserde'] }}
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          repository: llmserde/llmserde-jsonschema
+          path: llmserde-jsonschema
+          ref: ${{ fromJSON(steps.plan.outputs.refs)['llmserde-jsonschema'] }}
+      - name: Verify checked out sibling identities
+        working-directory: llmserde-providers
+        run: python3 scripts/ci-siblings.py --check-siblings
+      - uses: dtolnay/rust-toolchain@d1031067263f94b142dd6c0ce24c5eb9d02d52a0
+        with:
+          toolchain: "1.88"
+      # MSRV is a promise to consumers, who resolve only normal dependencies.
+      # Dev-dependencies deliberately do not constrain it, so this gate builds
+      # rather than tests.
+      - name: Build on MSRV
+        working-directory: llmserde-providers
+        run: cargo build --locked --all-features
+
+  fuzz:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          path: llmserde-providers
+      - name: Validate frozen CI inputs
+        id: plan
+        working-directory: llmserde-providers
+        run: python3 scripts/ci-siblings.py
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          repository: llmserde/llmserde
+          path: llmserde
+          ref: ${{ fromJSON(steps.plan.outputs.refs)['llmserde'] }}
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          repository: llmserde/llmserde-jsonschema
+          path: llmserde-jsonschema
+          ref: ${{ fromJSON(steps.plan.outputs.refs)['llmserde-jsonschema'] }}
+      - name: Verify checked out sibling identities
+        working-directory: llmserde-providers
+        run: python3 scripts/ci-siblings.py --check-siblings
+      - uses: dtolnay/rust-toolchain@d1031067263f94b142dd6c0ce24c5eb9d02d52a0
+        with:
+          toolchain: nightly-2026-09-06
+      - run: cargo install cargo-fuzz --version 0.13.2 --locked
+      - name: Fuzz provider deserialization
+        working-directory: llmserde-providers
+        run: cargo fuzz run provider_deserialize -- -max_total_time=30
+      - name: Fuzz wire control checks
+        working-directory: llmserde-providers
+        run: cargo fuzz run wire_controls_check -- -max_total_time=30
+
+  supply-chain:
+    runs-on: ubuntu-latest
+    steps:
+      # cargo-deny resolves the dependency graph, so the sibling path
+      # dependencies must be present exactly as they are for the other jobs.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          path: llmserde-providers
+      - name: Validate frozen CI inputs
+        id: plan
+        working-directory: llmserde-providers
+        run: python3 scripts/ci-siblings.py
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          repository: llmserde/llmserde
+          path: llmserde
+          ref: ${{ fromJSON(steps.plan.outputs.refs)['llmserde'] }}
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          repository: llmserde/llmserde-jsonschema
+          path: llmserde-jsonschema
+          ref: ${{ fromJSON(steps.plan.outputs.refs)['llmserde-jsonschema'] }}
+      - name: Verify checked out sibling identities
+        working-directory: llmserde-providers
+        run: python3 scripts/ci-siblings.py --check-siblings
+      - uses: dtolnay/rust-toolchain@d1031067263f94b142dd6c0ce24c5eb9d02d52a0
+        with:
+          toolchain: stable
+      # Advisories, licence policy, and source policy. The family takes no
+      # copyleft dependency, which is part of what makes it safe to embed, so
+      # the licence allowlist is enforced rather than assumed.
+      - name: cargo-deny
+        uses: EmbarkStudios/cargo-deny-action@3c6349835b2b7b196a839186cb8b78e02f7b5f25 # v2
+        with:
+          # `--all-features` is a global flag on `cargo deny`, so it belongs in
+          # `command`, not `arguments`. Passing it after the subcommand fails
+          # with "unexpected argument".
+          command: --all-features check
+          arguments: ""
+          manifest-path: llmserde-providers/Cargo.toml
+
+  vendor-baseline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      # Offline: confirms the recorded baseline still lists every field the
+      # decode depends on. The live comparison runs on a schedule instead, so a
+      # vendor outage cannot fail a pull request.
+      - name: Vendor contract baseline
+        working-directory: .
+        run: |
+          python3 scripts/test_canary.py
+          python3 scripts/test_canary_issue.py
+          python3 scripts/check-vendor-contracts.py --offline
+      # The corpus is published for other implementations to replay, so the
+      # index they fetch instead of walking the tree has to list what is
+      # actually there.
+      - name: Conformance index is current
+        run: |
+          python3 scripts/build-conformance-index.py --check
+          python3 scripts/build-conformance-index.py --suite boundary --check
+      # A decoder written from OpenAI's documentation, in another language,
+      # with no knowledge of this crate. It is the standing evidence that the
+      # corpus is replayable rather than merely claimed to be -- and it fails
+      # on the same bugs: differencing the deltas turns the repeated-token case
+      # red, exactly as it did here.
+      - name: The corpus is replayable outside this crate
+        run: |
+          python3 scripts/test_replay.py
+          python3 conformance/examples/replay.py
+          python3 conformance/examples/replay.py --suite boundary
+
+  workflows:
+    name: Workflow files lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      # A workflow GitHub cannot parse is not a failing run -- it is declined,
+      # so every gate inside it silently stops existing. Loading the YAML is
+      # not enough to catch that: `${{ vars.SIBLING_REF || \'main\' }}` is a
+      # well-formed YAML document and a malformed GitHub expression, and it
+      # disabled CI across five of these repositories with nothing reporting
+      # it. actionlint checks the expression grammar and the `run:` scripts.
+      #
+      # `workflow-lint.yml` runs the same script from a separate file, so
+      # breaking either one leaves the other watching.
+      - run: .github/lint-workflows.sh
+      - name: Release plan validator regressions
+        run: python3 scripts/test_release.py

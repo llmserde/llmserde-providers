@@ -1,0 +1,21 @@
+{
+  "protocol": "ollama_native",
+  "implementation": "ollama",
+  "description": "Native /api/chat streams NDJSON; the terminal line carries the counts",
+  "source": "Ollama /api/chat streaming response lines",
+  "transport": "ndjson",
+  "stream": [
+    "{\"model\":\"qwen3-coder\",\"created_at\":\"2026-07-26T10:00:00Z\",\"message\":{\"role\":\"assistant\",\"content\":\"pi\"},\"done\":false}",
+    "{\"model\":\"qwen3-coder\",\"created_at\":\"2026-07-26T10:00:01Z\",\"message\":{\"role\":\"assistant\",\"content\":\"ng\"},\"done\":false}",
+    "{\"model\":\"qwen3-coder\",\"created_at\":\"2026-07-26T10:00:02Z\",\"message\":{\"role\":\"assistant\",\"content\":\"\"},\"done\":true,\"done_reason\":\"stop\",\"prompt_eval_count\":6,\"eval_count\":2}"
+  ],
+  "expect": {
+    "text": "ping",
+    "finish_reason": "stop",
+    "usage": {
+      "prompt_tokens": 6,
+      "completion_tokens": 2,
+      "total_tokens": 8
+    }
+  }
+}

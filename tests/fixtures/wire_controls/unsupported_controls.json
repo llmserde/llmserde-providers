@@ -1,0 +1,13 @@
+{
+  "source": "Request control support modelled by this crate, COMPATIBILITY.md#request-control-support. Other includes shared-codec destinations such as DeepSeek, Groq, xAI, Together, Cohere and oMLX. none denotes a request with empty controls.",
+  "expected": "UnsupportedFeature",
+  "cases": [
+    {"subjects":["Anthropic","Google","Mistral","LlamaCpp","Vllm","OllamaOpenAi","OllamaChat"],"surfaces":["Other","OpenAiChat","OpenRouterChat","OpenAiResponses"],"controls":["none","store","provider.data_collection","provider.zdr"]},
+    {"subjects":["OpenAi","check_request"],"surfaces":["OpenAiChat"],"controls":["provider.data_collection","provider.zdr"]},
+    {"subjects":["OpenAi","check_request"],"surfaces":["OpenRouterChat"],"controls":["store"]},
+    {"subjects":["OpenAi"],"surfaces":["Other","OpenAiResponses"],"controls":["none","store","provider.data_collection","provider.zdr"]},
+    {"subjects":["ResponseRequest","check_request"],"surfaces":["OpenAiResponses"],"controls":["provider.data_collection","provider.zdr"]},
+    {"subjects":["ResponseRequest"],"surfaces":["Other","OpenAiChat","OpenRouterChat"],"controls":["none","store","provider.data_collection","provider.zdr"]},
+    {"subjects":["check_request"],"surfaces":["Other"],"controls":["none","store","provider.data_collection","provider.zdr"]}
+  ]
+}

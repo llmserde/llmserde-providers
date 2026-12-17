@@ -1,0 +1,63 @@
+{
+  "format_version": 1,
+  "protocol_revision": "2026-07-28",
+  "tool": {
+    "name": "get_forecast",
+    "input_schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "days": {
+          "description": "How many days ahead to forecast.",
+          "format": "uint8",
+          "maximum": 14,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "location": {
+          "description": "The place to forecast for, as the model wrote it.",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "location",
+        "days"
+      ],
+      "title": "ForecastArgs",
+      "type": "object"
+    }
+  },
+  "proposal": {
+    "fragments": [
+      "",
+      "{\"loc",
+      "ation\":\"Bos",
+      "ton, MA\",",
+      "\"da",
+      "ys\":3}"
+    ],
+    "terminal": true
+  },
+  "response": {
+    "result_type": "input_required"
+  },
+  "description": "Case 1's arguments, answered with an `input_required` interim result: the request was sent and the tool has not finished, which is neither a completion nor a refused dispatch.",
+  "source": {
+    "kind": "synthetic",
+    "origin": "MCP protocol revision 2026-07-28, the `tools/call` result shapes: `input_required` is a resultType carried by the RESPONSE to a tools/call, the interim result of a multi round-trip call. Case 1's proposal is reused byte for byte so the only difference between the two cases is the recorded reply",
+    "dated": "2026-09-15"
+  },
+  "expect": {
+    "parser": {
+      "status": "accepted"
+    },
+    "schema": "passed",
+    "admission": "allowed",
+    "dispatch": "sent",
+    "interaction": "awaiting_input",
+    "result": "unavailable",
+    "outcome": "none",
+    "reason": "Every argument check passed and the tools/call went on the wire, so dispatch is `sent`; the `input_required` result is an interim reply on a multi round-trip call, so the interaction is still awaiting input and no final result exists. It is not completion, and it must not be read as a refused dispatch: the request was delivered. Any retry or resumption must therefore not re-execute side effects the delivered request may already have caused, unless the application has made its own idempotency decision."
+  }
+}

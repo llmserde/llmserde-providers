@@ -1,0 +1,39 @@
+{
+  "protocol": "openai_chat",
+  "implementation": "vllm",
+  "description": "Synthetic vLLM Chat response keeps native reasoning separate from the answer text.",
+  "source": "Project-authored synthetic payload derived from https://docs.vllm.ai/en/stable/features/reasoning_outputs/ (retrieved 2026-09-22): message.reasoning is separate from message.content. Illustrative model, ID and usage; not a live server capture.",
+  "response": {
+    "id": "chatcmpl-vllm-synthetic-answer",
+    "object": "chat.completion",
+    "created": 0,
+    "model": "fixture-reasoning-model",
+    "choices": [
+      {
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "reasoning": "The question asks for a sum: 2 + 3 = 5.",
+          "content": "The answer is 5."
+        },
+        "finish_reason": "stop"
+      }
+    ],
+    "usage": {
+      "prompt_tokens": 12,
+      "completion_tokens": 19,
+      "total_tokens": 31
+    }
+  },
+  "expect": {
+    "text": "The answer is 5.",
+    "reasoning_content": "The question asks for a sum: 2 + 3 = 5.",
+    "finish_reason": "stop",
+    "tool_calls": [],
+    "usage": {
+      "prompt_tokens": 12,
+      "completion_tokens": 19,
+      "total_tokens": 31
+    }
+  }
+}

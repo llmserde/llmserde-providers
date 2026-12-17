@@ -1,0 +1,5 @@
+[
+  {"subjects":["OpenAi","check_request"],"surfaces":["OpenAiChat"],"controls":["none","store"]},
+  {"subjects":["OpenAi","check_request"],"surfaces":["OpenRouterChat"],"controls":["none","provider.data_collection","provider.zdr"]},
+  {"subjects":["ResponseRequest","check_request"],"surfaces":["OpenAiResponses"],"controls":["none","store"]}
+]

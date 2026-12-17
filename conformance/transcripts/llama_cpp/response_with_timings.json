@@ -1,0 +1,40 @@
+{
+  "protocol": "openai_chat",
+  "implementation": "llama_cpp",
+  "description": "llama.cpp server returns the OpenAI shape plus a timings object",
+  "source": "llama.cpp server /v1/chat/completions response with timings",
+  "response": {
+    "id": "chatcmpl-llama",
+    "object": "chat.completion",
+    "model": "Qwen3-Coder-30B",
+    "choices": [
+      {
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": "{\"ok\":true}"
+        },
+        "finish_reason": "stop"
+      }
+    ],
+    "usage": {
+      "prompt_tokens": 9,
+      "completion_tokens": 5,
+      "total_tokens": 14
+    },
+    "timings": {
+      "prompt_n": 9,
+      "predicted_n": 5,
+      "predicted_ms": 42.5
+    }
+  },
+  "expect": {
+    "text": "{\"ok\":true}",
+    "finish_reason": "stop",
+    "usage": {
+      "prompt_tokens": 9,
+      "completion_tokens": 5,
+      "total_tokens": 14
+    }
+  }
+}

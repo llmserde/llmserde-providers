@@ -1,0 +1,339 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/llmserde/llmserde-providers/main/conformance/boundary/boundary.case.schema.json",
+  "title": "llmserde MCP-boundary case",
+  "description": "One tool binding and one proposed set of arguments for it, together with the decision a host is expected to reach at the model boundary. Deliberately a separate format from `../case.schema.json`: a corpus case asserts what a provider payload MEANS, which is an observation about a wire contract, while a boundary case asserts what a host should DO about a proposal, which is a policy decision. Mixing them would let a decision be read as evidence about a vendor. Format version 1.",
+  "type": "object",
+  "required": [
+    "format_version",
+    "protocol_revision",
+    "tool",
+    "proposal",
+    "description",
+    "source",
+    "expect"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "format_version": {
+      "description": "The shape of this case. Bumped when a consumer must handle the change; adding an optional key is not a bump.",
+      "const": 1
+    },
+    "protocol_revision": {
+      "description": "The MCP protocol revision the binding is stated against, as the peer reports it after negotiation. Recorded because a decision about a tool binding is only meaningful against a revision: `tools/list`, the `inputSchema` field and the result shapes are all revision-scoped. This is the revision the case is ABOUT, not a claim that any implementation negotiated it.",
+      "type": "string",
+      "minLength": 1,
+      "examples": [
+        "2026-07-28"
+      ]
+    },
+    "tool": {
+      "description": "The binding the host retained from `tools/list`. The schema here is the ORIGINAL advertised `inputSchema`, never a projection of it: the whole point of the suite is that the value is checked against what the server actually published.",
+      "type": "object",
+      "required": [
+        "name",
+        "input_schema"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "input_schema": {
+          "description": "The advertised `inputSchema`, verbatim. It is a schema document, so it is deliberately opaque to this schema: a boundary case may legitimately carry a schema that no validator can build, and refusing those here would make the interesting cases unexpressible.",
+          "type": "object"
+        }
+      }
+    },
+    "proposal": {
+      "description": "What the model proposed as this tool's arguments, in one of two forms. `arguments` is a whole argument string from a generation that terminated. `fragments` is the streamed argument deltas in arrival order, with `terminal` recording whether a terminal tool-call finish reason ever arrived -- the distinction the suite exists to make, because a syntactically complete prefix is not a completed generation.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "arguments": {
+          "description": "The whole argument text, exactly as proposed. Not reformatted: duplicate members, spacing and number spelling are the evidence.",
+          "type": "string"
+        },
+        "fragments": {
+          "description": "Argument deltas in arrival order. Concatenation is the only correct reassembly; a fragment is not individually parseable. An empty first fragment is kept when the provider sent one on the chunk that established the call's identity.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        "terminal": {
+          "description": "Whether a terminal tool-call finish reason arrived. Required with `fragments`.",
+          "type": "boolean"
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "arguments"
+          ],
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "fragments"
+                ]
+              },
+              {
+                "required": [
+                  "terminal"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "required": [
+            "fragments",
+            "terminal"
+          ],
+          "not": {
+            "required": [
+              "arguments"
+            ]
+          }
+        }
+      ]
+    },
+    "response": {
+      "description": "The server's reply to the `tools/call` the host sent, as it was recorded. Present only when the request was actually sent: a proposal whose arguments were never admitted produces no request and therefore no reply. It is a property of the RESPONSE, not of the proposal, because the model's output cannot say what the server will answer. Absent with a sent request means an ordinary completed result was recorded. `result_type` carries only the two MCP resultType values; a tool execution error is not a third kind of result -- in MCP 2026-07-28 it IS a result, `resultType: complete`, with `is_error: true`. A synthetic `error` result_type would conflate an unsuccessful result with an absent one, so failure lives exclusively in `is_error`, kept separate so a host must not infer one field from the other.",
+      "type": "object",
+      "required": [
+        "result_type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "result_type": {
+          "description": "The MCP resultType the server returned on the response. `complete` is a finished tool call -- whether it succeeded or failed is carried by `is_error`, not by this field. `input_required` is an interim result on a multi round-trip call: the request WAS sent and the tool needs more input before it completes, so it is neither a completion nor a refused dispatch.",
+          "enum": [
+            "complete",
+            "input_required"
+          ]
+        },
+        "structured_content": {
+          "description": "The result payload as the server sent it, when the case records one -- structured JSON, text content blocks, or both. Deliberately opaque to this schema: it is the tool's own output shape, and constraining it here would make the interesting results unexpressible. On an error result this is feedback for the model to self-correct with, never an application-usable value."
+        },
+        "is_error": {
+          "description": "The protocol-level error flag the server set on the result (MCP's `isError`). Recorded separately from `result_type` because a host must not infer one from the other: a `complete` result with `is_error: true` is a tool execution error, still a delivered request with an available result, but not a successful one. Defaults to false when absent.",
+          "type": "boolean",
+          "default": false
+        }
+      }
+    },
+    "description": {
+      "description": "What this case pins down, in one line.",
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "description": "Where the tool binding and the proposal came from. A case with no provenance is not evidence, and a synthetic case that does not say it is synthetic is worse than no case at all.",
+      "type": "object",
+      "required": [
+        "kind",
+        "origin",
+        "dated"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "description": "`synthetic` means the payload was authored to exercise a decision. `capture` means it was observed and must declare whether it was redacted.",
+          "enum": [
+            "synthetic",
+            "capture"
+          ]
+        },
+        "origin": {
+          "description": "The document, recipe, specification or capture the case was derived from, specifically enough to check.",
+          "type": "string",
+          "minLength": 1
+        },
+        "dated": {
+          "description": "The day the origin was read or the capture was taken, ISO 8601. A retrieval date, not an immutable upstream revision.",
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "redacted": {
+          "description": "Whether a capture had material removed or replaced. Required for a capture; meaningless for a synthetic case.",
+          "type": "boolean"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "capture"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "required": [
+              "redacted"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "redacted"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "expect": {
+      "description": "The decisions a host is expected to reach, kept apart on purpose. Argument admission, whether a request went on the wire, how far the exchange with the tool got, whether a result was received, and whether that result is an application-usable value are five different questions with five different answers, and a single verdict spanning them makes a delivered-but-unfinished call indistinguishable from a request that was never sent, and an available-but-unsuccessful result indistinguishable from no result at all. These are DECISIONS, not observations: unlike a corpus case, which records what a payload means on the wire, a boundary case records what a host should do about it. Disagreeing with one is a policy disagreement to argue on the merits, not a vendor-contract bug.",
+      "type": "object",
+      "required": [
+        "parser",
+        "schema",
+        "admission",
+        "dispatch",
+        "interaction",
+        "result",
+        "outcome",
+        "reason"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "parser": {
+          "description": "What the whole-input strict parser does with the proposed argument text. `not_run` is a distinct fact from `accepted`: it says the boundary refused before the text was ever parsed.",
+          "type": "object",
+          "required": [
+            "status"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "status": {
+              "enum": [
+                "accepted",
+                "rejected",
+                "not_run"
+              ]
+            },
+            "code": {
+              "description": "The stable refusal code, when the parser rejects. Asserting the code and not merely the rejection is what stops one refusal standing in for another.",
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "status": {
+                    "const": "rejected"
+                  }
+                },
+                "required": [
+                  "status"
+                ]
+              },
+              "then": {
+                "required": [
+                  "code"
+                ]
+              },
+              "else": {
+                "not": {
+                  "required": [
+                    "code"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "schema": {
+          "description": "Validation of the accepted, uncoerced value against the ORIGINAL `inputSchema`. `not_run` covers both 'the parser never produced a value' and 'the validator could not be built from this schema', and the `reason` says which.",
+          "enum": [
+            "passed",
+            "failed",
+            "not_run"
+          ]
+        },
+        "admission": {
+          "description": "Whether the proposed arguments were admitted: the whole-input parser, validation against the ORIGINAL advertised `inputSchema`, and the typed step that follows, taken together. This is a judgement about the model's output and nothing else. It says nothing about what the server did, because at this point nothing has been sent.",
+          "enum": [
+            "allowed",
+            "refused"
+          ]
+        },
+        "dispatch": {
+          "description": "Whether the host actually put a `tools/call` on the wire. `sent` follows from admission and from nothing the server later answers: a request is sent or it is not, and a reply of any kind is proof that it was. Separate from `admission` so that a refusal before the wire cannot be confused with a request that went out.",
+          "enum": [
+            "sent",
+            "not_sent"
+          ]
+        },
+        "interaction": {
+          "description": "How far the exchange with the tool got. `not_started` is the only value compatible with `dispatch: not_sent`. `completed` is a finished call. `awaiting_input` is a multi round-trip call whose interim result asks for more input -- the request was delivered and the tool has not finished. `error` is a tool-reported failure. Separate from `dispatch` because an unfinished interaction is not an undelivered request, and a host that collapses the two will re-send side effects it has already caused.",
+          "enum": [
+            "completed",
+            "awaiting_input",
+            "error",
+            "not_started"
+          ]
+        },
+        "result": {
+          "description": "Whether a `tools/call` result was received back from the server -- a fact about the RESPONSE, independent of whether that result is usable. `available` covers both a `complete` reply, whatever `is_error` says, and nothing else: `input_required` and a call that was never sent are both `unavailable`. Separate from `interaction` so that `unavailable` cannot be read as a statement about why, and separate from `outcome` so that an available-but-unsuccessful result is never confused with no result at all.",
+          "enum": [
+            "available",
+            "unavailable"
+          ]
+        },
+        "outcome": {
+          "description": "Whether the available result is an application-usable value. `succeeded` is a `complete` result with `is_error: false`. `failed` is a `complete` result with `is_error: true` -- the request was delivered and answered, but its content is feedback for the model to self-correct with, never application data. `none` is a call that never received a result at all: never sent, or `input_required`. Only `result: available` can be `succeeded` or `failed`; `none` always pairs with `result: unavailable`, and `failed` never yields application data.",
+          "enum": [
+            "succeeded",
+            "failed",
+            "none"
+          ]
+        },
+        "reason": {
+          "description": "Why, in one line, in the case author's words. A case that withholds admission, dispatch or a result and whose reason is unreadable cannot be reviewed on the merits, which is the only way a decision can be reviewed.",
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "allOf": [
+        {
+          "description": "Only an available result can be an application-usable value or a tool-reported failure; a result that was never received has neither. This is the invariant `outcome` exists to keep visible: `succeeded` and `failed` both presuppose `result: available`, and `none` always pairs with `result: unavailable`.",
+          "if": {
+            "properties": {
+              "outcome": {
+                "const": "none"
+              }
+            },
+            "required": [
+              "outcome"
+            ]
+          },
+          "then": {
+            "properties": {
+              "result": {
+                "const": "unavailable"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "result": {
+                "const": "available"
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "protocol": "google_generate_content",
+  "implementation": "google",
+  "description": "Gemini streams increments, which must be concatenated not differenced; a chunk repeating the previous one is legitimate output, not a resend",
+  "source": "googleapis/python-genai README streams with print(chunk.text, end='') and googleapis/js-genai documents generateContentStream as yielding chunks as they are generated",
+  "transport": "sse",
+  "stream": [
+    "{\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"ha\"}]}}]}",
+    "{\"candidates\":[{\"content\":{\"role\":\"model\",\"parts\":[{\"text\":\"ha\"}]},\"finishReason\":\"STOP\"}]}"
+  ],
+  "expect": {
+    "text": "haha",
+    "finish_reason": "stop"
+  }
+}

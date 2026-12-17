@@ -1,0 +1,532 @@
+{
+  "corpus": "llmserde-conformance",
+  "format_version": 1,
+  "schema": "case.schema.json",
+  "license": "MIT OR Apache-2.0",
+  "description": "Provider wire-format payloads copied or synthesized from each vendor's own published contract, with the canonical values any correct implementation must produce from them. Language-neutral: the cases are plain JSON and assert provider-agnostic results, not agreement with any one implementation. Each case names the contract it speaks (`protocol`) separately from who served it (`implementation`), because the same implementation often speaks several contracts and the same contract is served by many.",
+  "protocols": {
+    "anthropic_messages": "Anthropic Messages, `POST /v1/messages`",
+    "google_generate_content": "Google Gemini `generateContent` / `streamGenerateContent`",
+    "ollama_native": "Ollama's native surface, `POST /api/chat` (NDJSON)",
+    "openai_chat": "OpenAI Chat Completions, `POST /v1/chat/completions`",
+    "openai_responses": "OpenAI Responses, `POST /v1/responses`"
+  },
+  "implementations": {
+    "anthropic": "Anthropic",
+    "google": "Google",
+    "llama_cpp": "llama.cpp server",
+    "mistral": "Mistral",
+    "ollama": "Ollama",
+    "openai": "OpenAI",
+    "vllm": "vLLM"
+  },
+  "coverage": {
+    "anthropic_messages": [
+      "anthropic"
+    ],
+    "google_generate_content": [
+      "google"
+    ],
+    "ollama_native": [
+      "ollama"
+    ],
+    "openai_chat": [
+      "llama_cpp",
+      "mistral",
+      "openai",
+      "vllm"
+    ],
+    "openai_responses": [
+      "openai"
+    ]
+  },
+  "case_count": 30,
+  "cases": [
+    {
+      "path": "transcripts/anthropic/response_refusal_stop.json",
+      "protocol": "anthropic_messages",
+      "implementation": "anthropic",
+      "kind": "response",
+      "transport": null,
+      "frames": null,
+      "description": "stop_reason \"refusal\" with a non-null stop_details: a stop reason this contract added recently and the canonical set does not model, so it is passed through verbatim rather than coerced to \"stop\"",
+      "source": "Anthropic anthropic-sdk-typescript, src/resources/messages/messages.ts (fetched 2026-09-05): `Message` (id, container, content, model, role, stop_details, stop_reason, stop_sequence, type, usage), `StopReason` = end_turn | max_tokens | stop_sequence | tool_use | pause_turn | refusal | model_context_window_exceeded, `RefusalStopDetails` (category, explanation, type: 'refusal'), `TextBlock` (citations, text, type), `Usage` (cache_creation, cache_creation_input_tokens, cache_read_input_tokens, inference_geo, input_tokens, output_tokens, output_tokens_details, server_tool_use, service_tier), `OutputTokensDetails` (thinking_tokens). Message.stop_reason doc: \"refusal\": when streaming classifiers intervene to handle potential policy violations; in non-streaming mode stop_reason is always non-null.",
+      "asserts": [
+        "finish_reason",
+        "text",
+        "usage"
+      ],
+      "sha256": "b39ed76fc0889416adab0aa841bc686493fb111954eb5e18784b7ee054b013a8"
+    },
+    {
+      "path": "transcripts/anthropic/response_structured_output.json",
+      "protocol": "anthropic_messages",
+      "implementation": "anthropic",
+      "kind": "response",
+      "transport": null,
+      "frames": null,
+      "description": "Response to a structured-output request: the text block holds the model's JSON and a decoder must hand it back byte for byte -- non-alphabetical key order, mixed pretty/compact whitespace, the trailing zero in 4.50 and the \\u00e9 escape all survive",
+      "source": "Shape taken from Anthropic's published TypeScript SDK types, anthropic-sdk-typescript src/resources/messages/messages.ts (downloaded 2026-09-05): `Message` (id, container, content, model, role, stop_details, stop_reason, stop_sequence, type, usage), `TextBlock` (citations, text, type), `StopReason` (`end_turn`), `Usage` (cache_creation, cache_creation_input_tokens, cache_read_input_tokens, inference_geo, input_tokens, output_tokens, output_tokens_details, server_tool_use, service_tier) and `OutputTokensDetails` (thinking_tokens). The request that produced this set output_config.format = {type: \"json_schema\", schema: {...}} -- `OutputConfig.format` / `JSONOutputFormat` in the same file, whose schema here is an object with properties title (string), author (string), rating (number), tags (array of string) and in_print (boolean). output_config is REQUEST-side and this corpus is response-side only, so the setting itself is not assertable here; what is pinned is its one observable effect on the response -- the text block carries JSON conforming to that schema -- and the fidelity of that text. The payload bytes are deliberately chosen so that any decoder which parses and re-serialises the JSON, sorts its keys, normalises its whitespace or unescapes \\u00e9 produces a different string and fails.",
+      "asserts": [
+        "finish_reason",
+        "text",
+        "usage"
+      ],
+      "sha256": "39fac1400367962e554eb2d13599ea488f079ec6a6478ed0f2bba2cb5a1d3d6c"
+    },
+    {
+      "path": "transcripts/anthropic/response_text.json",
+      "protocol": "anthropic_messages",
+      "implementation": "anthropic",
+      "kind": "response",
+      "transport": null,
+      "frames": null,
+      "description": "Baseline non-streaming Message: one text block, stop_reason end_turn -> canonical \"stop\", and a usage object that reports input_tokens/output_tokens but no total, so total_tokens must be derived as 42 + 17 = 59",
+      "source": "anthropic-sdk-typescript src/resources/messages/messages.ts (downloaded 2026-09-05): `Message` (id, container, content, model, role, stop_details, stop_reason, stop_sequence, type, usage), `TextBlock` (citations, text, type), `StopReason` (end_turn | max_tokens | stop_sequence | tool_use | pause_turn | refusal | model_context_window_exceeded) and `Usage` (cache_creation, cache_creation_input_tokens, cache_read_input_tokens, inference_geo, input_tokens, output_tokens, output_tokens_details, server_tool_use, service_tier). Every non-optional field of those interfaces is present, and `Usage` has no total field of any kind. Model id `claude-sonnet-4-5-20250929` is a member of the SDK's `Model` union.",
+      "asserts": [
+        "finish_reason",
+        "text",
+        "usage"
+      ],
+      "sha256": "50aa7d49703cfff4578172996d318262d9ebca0ac20adc6f6ded4a75acd0c2c4"
+    },
+    {
+      "path": "transcripts/anthropic/response_thinking.json",
+      "protocol": "anthropic_messages",
+      "implementation": "anthropic",
+      "kind": "response",
+      "transport": null,
+      "frames": null,
+      "description": "Extended thinking: content is a thinking block then a text block. The visible text is the text block alone -- reasoning must never be concatenated into the answer -- and completion_tokens is the inclusive output_tokens, not output_tokens minus thinking_tokens",
+      "source": "anthropic-sdk-typescript src/resources/messages/messages.ts (downloaded 2026-09-05): interface Message (id, container, content, model, role, stop_details, stop_reason, stop_sequence, type, usage), type ContentBlock (TextBlock | ThinkingBlock | ...), interface ThinkingBlock {signature, thinking, type: 'thinking'}, interface TextBlock {citations, text, type: 'text'}, type StopReason ('end_turn' | 'max_tokens' | 'stop_sequence' | 'tool_use' | 'pause_turn' | 'refusal' | 'model_context_window_exceeded'), interface Usage (cache_creation, cache_creation_input_tokens, cache_read_input_tokens, inference_geo, input_tokens, output_tokens, output_tokens_details, server_tool_use, service_tier), interface OutputTokensDetails {thinking_tokens} whose doc states thinking_tokens is 'Always <= output_tokens' and that 'output_tokens remains the inclusive, authoritative total used for billing'",
+      "asserts": [
+        "finish_reason",
+        "reasoning_content",
+        "text",
+        "usage"
+      ],
+      "sha256": "52ae380cf21abff2ed8fc3a7ce1dc5ed7492fd41f8ad0a0cd61f4ee52a29feb4"
+    },
+    {
+      "path": "transcripts/anthropic/response_tool_use.json",
+      "protocol": "anthropic_messages",
+      "implementation": "anthropic",
+      "kind": "response",
+      "transport": null,
+      "frames": null,
+      "description": "Non-streaming Message whose only content block is a tool_use: no text block, so text is empty; stop_reason \"tool_use\" -> canonical \"tool_calls\"; and because Anthropic sends `input` as a JSON OBJECT while the canonical form is a JSON-encoded STRING, arguments must be re-encoded compactly as {\"days\":3,\"location\":\"San Francisco, CA\",\"unit\":\"celsius\"} -- no spaces after `:` or `,`, the number 3 unquoted, and the comma inside \"San Francisco, CA\" left inside the string. The three keys are in alphabetical order, which is also their order on the wire, so the expected string is the same whether a decoder preserves insertion order or sorts keys.",
+      "source": "anthropic-sdk-typescript src/resources/messages/messages.ts (downloaded 2026-09-05): `Message` (id, container, content, model, role, stop_details, stop_reason, stop_sequence, type, usage), `ToolUseBlock` (id, caller, input, name, type, optional toolset_name), `DirectCaller` ({ type: 'direct' }) for a tool invoked directly by the model, `StopReason` (the union listing `tool_use`, glossed on `Message.stop_reason` as \"the model invoked one or more tools\"), `Usage` (cache_creation, cache_creation_input_tokens, cache_read_input_tokens, inference_geo, input_tokens, output_tokens, output_tokens_details, server_tool_use, service_tier) and `OutputTokensDetails` (thinking_tokens). Every non-optional field of those interfaces is present. The block shape follows the documented `tool_use` example in the same file ({\"type\",\"id\",\"name\",\"input\"}, id prefix `toolu_`); `input` here carries a number alongside strings so that an implementation which stringifies values individually cannot pass. Usage reports input_tokens/output_tokens and no total of any kind, with both cache counters 0, so total_tokens is the unambiguous 384 + 65 = 449.",
+      "asserts": [
+        "finish_reason",
+        "text",
+        "tool_calls",
+        "usage"
+      ],
+      "sha256": "6eb3eaa4b77a53ed4ef7417006a42e6a06039f6d2cf10d8fad040ba9eb62fde4"
+    },
+    {
+      "path": "transcripts/anthropic/response_unknown_content_block.json",
+      "protocol": "anthropic_messages",
+      "implementation": "anthropic",
+      "kind": "response",
+      "transport": null,
+      "frames": null,
+      "description": "Non-streaming Message whose content leads with a server_tool_use block and a web_search_tool_result block -- both real members of Anthropic's response ContentBlock union, and the second one a block type this crate does not model -- before the text block: neither block may abort the decode, neither may contribute a character to text, and neither may surface as a tool call, while the text block's text, end_turn -> \"stop\" and the derived usage counts still come through",
+      "source": "anthropic-sdk-typescript src/resources/messages/messages.ts (downloaded 2026-09-05). Envelope: `Message` (id, container, content: Array<ContentBlock>, model, role, stop_details, stop_reason, stop_sequence, type, usage). `ContentBlock` is the union TextBlock | ThinkingBlock | RedactedThinkingBlock | ToolUseBlock | ServerToolUseBlock | WebSearchToolResultBlock | WebFetchToolResultBlock | CodeExecutionToolResultBlock | BashCodeExecutionToolResultBlock | TextEditorCodeExecutionToolResultBlock | ToolSearchToolResultBlock | ContainerUploadBlock -- so the two blocks used here are real members of the response union, not invented types. Block shapes: `ServerToolUseBlock` (id, caller, input: unknown, name: one of 'web_search' | 'web_fetch' | 'code_execution' | 'bash_code_execution' | 'text_editor_code_execution' | 'tool_search_tool_regex' | 'tool_search_tool_bm25', type: 'server_tool_use'); `WebSearchToolResultBlock` (caller, content: WebSearchToolResultBlockContent, tool_use_id, type: 'web_search_tool_result') with content here the Array<WebSearchResultBlock> arm, each `WebSearchResultBlock` (encrypted_content, page_age: string | null, title, type: 'web_search_result', url); `DirectCaller` ({ type: 'direct' }) for the `caller` field both blocks require; `TextBlock` (citations: Array<TextCitation> | null, text, type: 'text') with a `CitationsWebSearchResultLocation` (cited_text, encrypted_index, title: string | null, type: 'web_search_result_location', url) from the `TextCitation` union; `Usage` (cache_creation, cache_creation_input_tokens, cache_read_input_tokens, inference_geo, input_tokens, output_tokens, output_tokens_details, server_tool_use, service_tier) with `ServerToolUsage` (web_fetch_requests, web_search_requests) and no total field of any kind, so total_tokens must be derived as 214 + 96 = 310. `StopReason` = end_turn | max_tokens | stop_sequence | tool_use | pause_turn | refusal | model_context_window_exceeded; end_turn is the reason here because the server already ran the search and the turn finished -- the contract reserves tool_use for a turn paused waiting on the caller -- which is why `expect.tool_calls` is empty: nothing in this message is awaiting a tool result from the client. Model id `claude-sonnet-4-5-20250929` is a member of the SDK's `Model` union. The `encrypted_content` and `encrypted_index` values are opaque provider blobs, shortened here; no expectation depends on them. Why two blocks rather than one: `server_tool_use` is a block this crate has a variant for and deliberately does not surface, while `web_search_tool_result` is one it has never heard of, so the pair pins both halves of the rule -- a known-but-silent block and an unmodelled one behave identically at the canonical boundary. The text block's `citations` are carried so the payload is a faithful copy of what a search turn returns, but the canonical shape has nowhere to assert them and no expectation here depends on them.",
+      "asserts": [
+        "finish_reason",
+        "text",
+        "tool_calls",
+        "usage"
+      ],
+      "sha256": "48aaf668464a39d6598ba556450727109dcfa3cc3abf450c4f1e7b6be61bbe89"
+    },
+    {
+      "path": "transcripts/anthropic/stream_message_lifecycle.json",
+      "protocol": "anthropic_messages",
+      "implementation": "anthropic",
+      "kind": "stream",
+      "transport": "sse",
+      "frames": 7,
+      "description": "Full documented event flow; the terminal message_delta carries only output_tokens",
+      "source": "Anthropic streaming contract: message_start, content_block_start, content_block_delta, content_block_stop, message_delta, message_stop; each frame carries a matching SSE `event:` name",
+      "asserts": [
+        "finish_reason",
+        "text"
+      ],
+      "sha256": "9b96de9a44a7b4e9f71e87d3ce7addf6bd91dfea79ea4f664fa16dbf51ce82fb"
+    },
+    {
+      "path": "transcripts/anthropic/stream_thinking_and_signature.json",
+      "protocol": "anthropic_messages",
+      "implementation": "anthropic",
+      "kind": "stream",
+      "transport": "sse",
+      "frames": 13,
+      "description": "Extended thinking stream: a thinking block (thinking_delta x3 then signature_delta) precedes the visible text block, and the assistant text is the text_delta payloads only -- never the thinking or the signature",
+      "source": "anthropic-sdk-typescript src/resources/messages/messages.ts (downloaded 2026-09-05 from github.com/anthropics/anthropic-sdk-typescript). Frame shapes: RawMessageStartEvent{message: Message}, RawContentBlockStartEvent{content_block, index, type} whose content_block union includes ThinkingBlock{signature, thinking, type:'thinking'} and TextBlock{citations, text}, RawContentBlockDeltaEvent{delta, index, type} whose RawContentBlockDelta union is TextDelta{text,'text_delta'} | InputJSONDelta | CitationsDelta | ThinkingDelta{thinking,'thinking_delta'} | SignatureDelta{signature,'signature_delta'}, RawContentBlockStopEvent{index, type}, RawMessageDeltaEvent{delta, type, usage: MessageDeltaUsage}, RawMessageStopEvent{type}. Delta ordering: the SignatureDelta doc comment states the signature is \"Delivered in a `signature_delta` event just before the block's `content_block_stop` event\"; the ThinkingDelta doc comment states successive thinking_delta values concatenate into the block's own `thinking` field, i.e. into the thinking block and not into any text block. No terminal restatement: RawMessageDeltaEvent.Delta declares exactly container, stop_details, stop_reason and stop_sequence -- no content -- and RawMessageStopEvent declares only `type`, so the deltas are the sole source of the message text and dropping one is unrecoverable. Message.stop_reason doc: 'end_turn' is the natural stopping point, and it is null in message_start and non-null afterwards. The two usage shapes differ and the frames copy each one whole: message_start carries Message.usage (Usage: cache_creation, cache_creation_input_tokens, cache_read_input_tokens, inference_geo, input_tokens, output_tokens, output_tokens_details, server_tool_use, service_tier), while message_delta carries MessageDeltaUsage, which declares only cache_creation_input_tokens, cache_read_input_tokens, input_tokens, output_tokens, output_tokens_details and server_tool_use -- no service_tier. MessageDeltaUsage.output_tokens is 'the cumulative number of output tokens which were used' and output_tokens_details.thinking_tokens is a read-only decomposition, 'always <= output_tokens', with output_tokens remaining 'the inclusive, authoritative total used for billing'.",
+      "asserts": [
+        "finish_reason",
+        "text",
+        "usage"
+      ],
+      "sha256": "2a3e6108150417cca1c9dbc08e013808b77c8d794dff9659c0a2151650ed7288"
+    },
+    {
+      "path": "transcripts/google/response_camel_case.json",
+      "protocol": "google_generate_content",
+      "implementation": "google",
+      "kind": "response",
+      "transport": null,
+      "frames": null,
+      "description": "Gemini responses are camelCase; metadata must survive",
+      "source": "Gemini generateContent response: candidates, finishReason, usageMetadata, modelVersion",
+      "asserts": [
+        "finish_reason",
+        "text",
+        "usage"
+      ],
+      "sha256": "1d91af79028153c1184ede4e88c4854e8927b8cf00fa2abc2c2bf8c16f8215ed"
+    },
+    {
+      "path": "transcripts/google/stream_delta_semantics.json",
+      "protocol": "google_generate_content",
+      "implementation": "google",
+      "kind": "stream",
+      "transport": "sse",
+      "frames": 2,
+      "description": "Gemini streams increments, which must be concatenated not differenced; a chunk repeating the previous one is legitimate output, not a resend",
+      "source": "googleapis/python-genai README streams with print(chunk.text, end='') and googleapis/js-genai documents generateContentStream as yielding chunks as they are generated",
+      "asserts": [
+        "finish_reason",
+        "text"
+      ],
+      "sha256": "73833c7bc735d4fe5044f58bd195827de22e3b71d188ad24fbec2650aa09ea11"
+    },
+    {
+      "path": "transcripts/llama_cpp/response_with_timings.json",
+      "protocol": "openai_chat",
+      "implementation": "llama_cpp",
+      "kind": "response",
+      "transport": null,
+      "frames": null,
+      "description": "llama.cpp server returns the OpenAI shape plus a timings object",
+      "source": "llama.cpp server /v1/chat/completions response with timings",
+      "asserts": [
+        "finish_reason",
+        "text",
+        "usage"
+      ],
+      "sha256": "8f5a232406179eb71260ac0edda51085535bd5a9c79d92d3eace394b4cbb5962"
+    },
+    {
+      "path": "transcripts/mistral/response_basic.json",
+      "protocol": "openai_chat",
+      "implementation": "mistral",
+      "kind": "response",
+      "transport": null,
+      "frames": null,
+      "description": "Mistral uses the OpenAI response shape",
+      "source": "Mistral La Plateforme chat completion response",
+      "asserts": [
+        "finish_reason",
+        "text",
+        "usage"
+      ],
+      "sha256": "112aaa14504ba0862aeaf815eda70c008a01da105fe9b22ef99699e9be6c4217"
+    },
+    {
+      "path": "transcripts/ollama/native_stream.json",
+      "protocol": "ollama_native",
+      "implementation": "ollama",
+      "kind": "stream",
+      "transport": "ndjson",
+      "frames": 3,
+      "description": "Native /api/chat streams NDJSON; the terminal line carries the counts",
+      "source": "Ollama /api/chat streaming response lines",
+      "asserts": [
+        "finish_reason",
+        "text",
+        "usage"
+      ],
+      "sha256": "c9d4832f1a1f3ec9901a479f25d3cc80784bb25fbfa9fffeab4a37e7f7813376"
+    },
+    {
+      "path": "transcripts/openai/stream_repeated_token.json",
+      "protocol": "openai_chat",
+      "implementation": "openai",
+      "kind": "stream",
+      "transport": "sse",
+      "frames": 3,
+      "description": "A model repeating the same token must not have the repeat dropped",
+      "source": "OpenAI streaming chat completion chunk shape; payload constructed to repeat a token",
+      "asserts": [
+        "finish_reason",
+        "text"
+      ],
+      "sha256": "76d4c8f6ed8db5b1cd9448c18cde652ee9e7200acdadf726f0d992724b247fbf"
+    },
+    {
+      "path": "transcripts/openai/stream_tool_call_arguments.json",
+      "protocol": "openai_chat",
+      "implementation": "openai",
+      "kind": "stream",
+      "transport": "sse",
+      "frames": 8,
+      "description": "A streamed function call whose arguments arrive as five fragments split mid-token; the reassembled arguments string, name and call_id must survive",
+      "source": "Synthetic payload, not a vendor capture. Shape follows OpenAI's published Chat Completions streaming documentation for `chat.completion.chunk` objects and `choices[0].delta.tool_calls[]` (https://developers.openai.com/api/reference/cli/resources/chat/subresources/completions/methods/create), retrieved September 15, 2026. The tool call id, function name `get_forecast` and argument fragments are constructed for this case: the published examples show a single arguments string or a short one-shot delta, not an arguments object split into five fragments across a key (`loc|ation`, `da|ys`) and a string value (`Bos|ton, MA`), so no fragment parses as JSON on its own and only concatenation in arrival order yields the arguments string.",
+      "asserts": [
+        "finish_reason",
+        "text",
+        "tool_calls"
+      ],
+      "sha256": "69ffb0e7f14bf711c846333c77e47940cf1105164d3be6e5d34d685ef42fcb50"
+    },
+    {
+      "path": "transcripts/openai/tool_call_response.json",
+      "protocol": "openai_chat",
+      "implementation": "openai",
+      "kind": "response",
+      "transport": null,
+      "frames": null,
+      "description": "Assistant message carrying only tool calls sends content: null",
+      "source": "openai/openai-openapi CreateChatCompletionResponse; content is nullable",
+      "asserts": [
+        "finish_reason",
+        "text",
+        "tool_calls",
+        "usage"
+      ],
+      "sha256": "5c81cb356d8ec6fd54d5b5ad3cb0a696f34a5d0c04ee617552142b1559e3116f"
+    },
+    {
+      "path": "transcripts/openai_responses/response_builtin_tool.json",
+      "protocol": "openai_responses",
+      "implementation": "openai",
+      "kind": "response",
+      "transport": null,
+      "frames": null,
+      "description": "A web_search_call item the crate does not model sits before the message; the message text, status and usage must still be recovered in full",
+      "source": "openai/openai-openapi openapi.json, x-oaiMeta example \"Web search\" on POST /responses (copied verbatim; also held at tests/fixtures/responses/web_search.json)",
+      "asserts": [
+        "status",
+        "text",
+        "tool_calls",
+        "usage"
+      ],
+      "sha256": "93d9c14218ef9e48cd570fd08242fc4629942c6245732ea839452bd54d94bd8d"
+    },
+    {
+      "path": "transcripts/openai_responses/response_file_search.json",
+      "protocol": "openai_responses",
+      "implementation": "openai",
+      "kind": "response",
+      "transport": null,
+      "frames": null,
+      "description": "A file_search_call output item precedes the message item; the answer text carries file_citation annotations and is not a caller-defined tool call",
+      "source": "openai/openai-openapi openapi.json, x-oaiMeta example \"File search\" on POST /responses (response sample, copied verbatim; also held at tests/fixtures/responses/file_search.json)",
+      "asserts": [
+        "status",
+        "text",
+        "tool_calls",
+        "usage"
+      ],
+      "sha256": "ce221221c3c31558dfa78fe7877c37a185d43291bbf33af2d2e9e3885aeebc0b"
+    },
+    {
+      "path": "transcripts/openai_responses/response_function_call.json",
+      "protocol": "openai_responses",
+      "implementation": "openai",
+      "kind": "response",
+      "transport": null,
+      "frames": null,
+      "description": "A response whose only output item is a function_call: no message item, so the text is empty, and call_id is the identifier a tool result echoes back -- not the item's own id",
+      "source": "openai/openai-openapi openapi.json, x-oaiMeta example \"Functions\" on POST /responses (copied verbatim as tests/fixtures/responses/functions.json)",
+      "asserts": [
+        "status",
+        "text",
+        "tool_calls",
+        "usage"
+      ],
+      "sha256": "09f1e7b22e17c24bb519ed43c2b686cb7477ef67d458d91424ef742d6242d037"
+    },
+    {
+      "path": "transcripts/openai_responses/response_reasoning.json",
+      "protocol": "openai_responses",
+      "implementation": "openai",
+      "kind": "response",
+      "transport": null,
+      "frames": null,
+      "description": "Reasoning-model answer: a single message item alongside reasoning settings, with output_tokens_details.reasoning_tokens counted inside output_tokens",
+      "source": "openai/openai-openapi openapi.json, x-oaiMeta example \"Reasoning\" on POST /responses (reasoning-model response body, copied verbatim as tests/fixtures/responses/reasoning.json)",
+      "asserts": [
+        "status",
+        "text",
+        "usage"
+      ],
+      "sha256": "727b26174e2256d4ad609842f9f6b5286f720df238055c045b3e393eaf48f2ec"
+    },
+    {
+      "path": "transcripts/openai_responses/response_text.json",
+      "protocol": "openai_responses",
+      "implementation": "openai",
+      "kind": "response",
+      "transport": null,
+      "frames": null,
+      "description": "Plain text answer in a single message item, with usage reported as input/output/total tokens",
+      "source": "openai/openai-openapi openapi.json, x-oaiMeta example \"Text input\" on POST /responses",
+      "asserts": [
+        "status",
+        "text",
+        "usage"
+      ],
+      "sha256": "d14a7a71d7945312c777011cb8f52336743a2c4def9d59b93fd8c8d0be55018e"
+    },
+    {
+      "path": "transcripts/openai_responses/stream_function_call_arguments.json",
+      "protocol": "openai_responses",
+      "implementation": "openai",
+      "kind": "stream",
+      "transport": "sse",
+      "frames": 11,
+      "description": "A streamed function_call whose arguments arrive as five fragments split mid-token; the reassembled arguments string and the call_id must survive",
+      "source": "Event shapes taken from OpenAI's published OpenAPI specification (openai/openai-openapi), components.schemas entries ResponseCreatedEvent, ResponseInProgressEvent, ResponseOutputItemAddedEvent, ResponseFunctionCallArgumentsDeltaEvent, ResponseFunctionCallArgumentsDoneEvent, ResponseOutputItemDoneEvent and ResponseCompletedEvent, with the streamed item and the terminal response bodies shaped by the FunctionToolCall and Response schemas; the function_call values (item id, call_id, name, arguments and usage) are those of OpenAI's own published function-calling Responses example. Note that ResponseFunctionCallArgumentsDeltaEvent requires exactly type, item_id, output_index, delta and sequence_number: it has no content_index, unlike ResponseTextDeltaEvent, so a decoder that keys argument fragments on content_index cannot read it. This case exercises arguments streamed as several fragments that split the JSON mid-token -- twice inside a key (`loc|ation`, `un|it`) and twice inside a string value (`Bos|ton, MA`, `cel|sius`), with one fragment spanning the comma between the two members -- which the published examples do not cover: the spec's delta example shows a single fragment and the published streaming example streams text, not function-call arguments. No fragment is parseable JSON on its own, so only concatenation in arrival order yields the arguments string.",
+      "asserts": [
+        "status",
+        "text",
+        "tool_calls",
+        "usage"
+      ],
+      "sha256": "c8b8298cc00dbb8e32b3e19078774370e240486e14220a43b5f8c04d57054cc6"
+    },
+    {
+      "path": "transcripts/openai_responses/stream_interleaved_items.json",
+      "protocol": "openai_responses",
+      "implementation": "openai",
+      "kind": "stream",
+      "transport": "sse",
+      "frames": 17,
+      "description": "Two message items are open at once and their output_text deltas interleave; text must accumulate per output_index, not into whichever item most recently emitted",
+      "source": "Event shapes taken field by field from OpenAI's OpenAPI specification (spec/openai.json, components.schemas): ResponseCreatedEvent, ResponseInProgressEvent, ResponseOutputItemAddedEvent, ResponseContentPartAddedEvent, ResponseTextDeltaEvent, ResponseTextDoneEvent, ResponseContentPartDoneEvent, ResponseOutputItemDoneEvent and ResponseCompletedEvent, with event ordering and envelope fields cross-checked against the published single-message streaming example at spec/fixtures/streaming.sse. The payload is constructed, not captured: no published OpenAI example emits an output_index above 0, so none of them covers two message items open at once with their response.output_text.delta events alternating between output_index 0 and 1. The contract keys each delta by item_id/output_index/content_index rather than by arrival order, so a decoder that appends every delta to 'the current item' splices the two answers together; expectations here follow that addressing, and the concatenation order is output_index order as fixed by response.completed's output array. Known limit of this case, stated because a case that overstates what it catches is worse than no case: OpenAI resends each item's whole text in response.output_text.done and the whole output array in response.completed, so the interleaved deltas are load-bearing only for a decoder that builds its text from the deltas. A decoder that takes its answer from output_text.done or from the terminal envelope -- this crate's ResponseAccumulator::finish prefers the terminal envelope outright -- passes this case without routing a single delta, and is not tested by it. Pinning delta routing against such a decoder needs a stream that ends before its terminal envelope, which is a different case because it cannot assert status.",
+      "asserts": [
+        "status",
+        "text",
+        "usage"
+      ],
+      "sha256": "c5ff610c55f86772d2b8c2db8858c6e898d4acab911eb0edbcbc4771e87e7745"
+    },
+    {
+      "path": "transcripts/openai_responses/stream_lifecycle.json",
+      "protocol": "openai_responses",
+      "implementation": "openai",
+      "kind": "stream",
+      "transport": "sse",
+      "frames": 18,
+      "description": "A complete text streaming lifecycle: created, in_progress, output_item.added, content_part.added, ten output_text deltas, output_text.done, content_part.done, output_item.done, completed. Text is the concatenation of the deltas, and the terminal status comes from the response.completed envelope.",
+      "source": "Frames rebuilt from OpenAI's published streaming example at spec/fixtures/streaming.sse (response resp_67c9fdcecf488190bdd9a0409de3a1ec07b8b0ad4e5eb654), one frame per data: line in order. Every frame here is byte-identical to its data: line in that file apart from an appended sequence_number, which the published example predates; the example also elides the middle deltas with an ellipsis, so the ten spelled-out deltas are the only constructed part of the payload and they concatenate to exactly the text the example's own output_text.done, content_part.done, output_item.done and response.completed all carry. Event shapes match the OpenAI OpenAPI specification's stream event schemas (spec/openai.json, components.schemas): ResponseCreatedEvent, ResponseInProgressEvent, ResponseOutputItemAddedEvent, ResponseContentPartAddedEvent, ResponseTextDeltaEvent, ResponseTextDoneEvent, ResponseContentPartDoneEvent, ResponseOutputItemDoneEvent, ResponseCompletedEvent -- with one known gap, shared with those schemas' own x-oaiMeta examples and with the published streaming example: neither carries the logprobs field that ResponseTextDeltaEvent and ResponseTextDoneEvent list as required, and this case follows the vendor's payloads rather than the schema's required list. Every event carries a contiguous, increasing sequence_number from 0 to 17. What the expectations actually discriminate: the text assertion fails for a decoder that drops, reorders or duplicates deltas, and for one that appends a terminal restatement (output_text.done, content_part.done, output_item.done or the completed envelope) to the accumulated deltas, since that yields the answer twice. It does not distinguish accumulating the deltas from reading the finalised text off a terminal event: in a well-formed stream those agree by construction, which is the contract rather than a defect here -- stream_text_done_supersedes_deltas.json states that relationship, and stream_interleaved_items.json is where per-output_index accumulation is pinned. The status assertion fails for a decoder that reports the in_progress status carried by response.created and response.in_progress instead of taking the terminal status from response.completed.",
+      "asserts": [
+        "status",
+        "text"
+      ],
+      "sha256": "12e947c1bfe59197ddd010223b3e0f0abb06a56da637bbc9206ae87d6f6ef5e3"
+    },
+    {
+      "path": "transcripts/openai_responses/stream_text_done_supersedes_deltas.json",
+      "protocol": "openai_responses",
+      "implementation": "openai",
+      "kind": "stream",
+      "transport": "sse",
+      "frames": 14,
+      "description": "Streamed text: response.output_text.done restates the complete text already sent as deltas, and content_part.done, output_item.done and response.completed each repeat it again; the answer must appear exactly once, neither duplicated by appending a terminal event nor left unfinalised by ignoring one",
+      "source": "Event shapes taken from OpenAI's published OpenAPI specification (openai/openai-openapi openapi.json), components.schemas entries ResponseCreatedEvent, ResponseInProgressEvent, ResponseOutputItemAddedEvent, ResponseContentPartAddedEvent, ResponseTextDeltaEvent, ResponseTextDoneEvent, ResponseContentPartDoneEvent, ResponseOutputItemDoneEvent and ResponseCompletedEvent, with each event carrying exactly the fields those schemas' own x-oaiMeta examples carry and sequence_number contiguous from 0 across the whole stream. The text, ids and token counts are illustrative values assembled into one stream: the published examples show each event type in isolation and never show deltas followed by a done event carrying the whole text, so they do not cover whether a decoder must treat response.output_text.done as a restatement of the accumulated deltas (the contract's 'text content that is finalized') rather than as a further increment. This case pins that: the six deltas concatenate to exactly the done event's text, which is also the text in the part of content_part.done, in the item of output_item.done and in the response of response.completed, so any implementation that appends a terminal event's text to the accumulated deltas yields the answer two or more times, and any implementation that never applies the finalised text cannot report it as final.",
+      "asserts": [
+        "status",
+        "text",
+        "usage"
+      ],
+      "sha256": "319c68994d30abdac08389ab8a52d052cc535bb2d055a4a8ec25b4d48240b010"
+    },
+    {
+      "path": "transcripts/openai_responses/stream_truncated_function_call.json",
+      "protocol": "openai_responses",
+      "implementation": "openai",
+      "kind": "stream",
+      "transport": "sse",
+      "frames": 8,
+      "description": "A streamed function call cut off before its terminal events: the five argument fragments are the only record of what the model asked for, with no function_call_arguments.done to restate them",
+      "source": "Frames are the opening of stream_function_call_arguments.json -- event shapes from openai/openai-openapi openapi.json (components.schemas ResponseOutputItemAddedEvent, ResponseFunctionCallArgumentsDeltaEvent; note the delta event carries no content_index) -- truncated after the last argument fragment, so every fragment arrived but neither function_call_arguments.done nor response.completed did. The sibling case cannot pin fragment reassembly, because done restates the whole string and completed restates the whole item: proved by mutation, deleting every argument fragment left that case green. Here the fragments are the only source of the asserted arguments string.",
+      "asserts": [
+        "status",
+        "text",
+        "tool_calls"
+      ],
+      "sha256": "487e6af10ab00a9019efdceb5d8bd6b82534dd9580b0fed1201e541beea3aa18"
+    },
+    {
+      "path": "transcripts/openai_responses/stream_truncated_text.json",
+      "protocol": "openai_responses",
+      "implementation": "openai",
+      "kind": "stream",
+      "transport": "sse",
+      "frames": 14,
+      "description": "A stream that ends mid-generation: the deltas are the only record of the answer, because no output_text.done, output_item.done or response.completed ever arrives",
+      "source": "Frames are the opening of the same lifecycle as stream_lifecycle.json -- event shapes from openai/openai-openapi openapi.json (components.schemas ResponseCreatedEvent, ResponseInProgressEvent, ResponseOutputItemAddedEvent, ResponseContentPartAddedEvent, ResponseTextDeltaEvent), matching the published streaming example at the x-oaiMeta \"Streaming\" entry on POST /responses -- truncated after the last output_text.delta to model a connection dropped mid-generation. This is the only shape in which delta accumulation is observable: every stream that reaches response.completed carries the whole output on that envelope, so a decoder discarding all deltas still reproduces the text. Proved by mutation: with the terminal events present, deleting every delta leaves the corpus green.",
+      "asserts": [
+        "status",
+        "text"
+      ],
+      "sha256": "7c3ae1b39069dee854572a67971f8b5ee532729069254df12cfc997503b65d64"
+    },
+    {
+      "path": "transcripts/openai_responses/stream_unknown_event_preserved.json",
+      "protocol": "openai_responses",
+      "implementation": "openai",
+      "kind": "stream",
+      "transport": "sse",
+      "frames": 28,
+      "description": "Unmodelled built-in-tool stream events (response.web_search_call.in_progress / .completed) and an unmodelled web_search_call output item must decode without aborting the stream, and text must still concatenate across the two message items the tool item sits between",
+      "source": "Event shapes taken from OpenAI's published OpenAPI specification (components.schemas: ResponseCreatedEvent, ResponseInProgressEvent, ResponseOutputItemAddedEvent, ResponseContentPartAddedEvent, ResponseTextDeltaEvent, ResponseTextDoneEvent, ResponseContentPartDoneEvent, ResponseOutputItemDoneEvent, ResponseWebSearchCallInProgressEvent, ResponseWebSearchCallCompletedEvent, ResponseCompletedEvent; the web_search_call output item follows WebSearchToolCall with a WebSearchActionSearch action). Assembled here because OpenAI's published streaming examples show only a single message item and never interleave a built-in-tool event stream with output_text deltas, so no published example covers what a decoder must do with an event type it does not model. sequence_number is contiguous from 0 across the whole stream. What `expect.text` can pin here is bounded by the contract: a Responses stream ends with `response.completed` carrying the complete `output`, so a reader that takes the terminal envelope satisfies `text` no matter what the deltas did. This case therefore pins that the unmodelled event does not abort the decode, that a `web_search_call` item decodes as an unmodelled item in `response.output_item.added` / `.done` and in the final `output`, and that text concatenates across two message items separated by a tool item -- it does not pin per-delta survival, which no `expect` key on a completed stream can currently express.",
+      "asserts": [
+        "status",
+        "text",
+        "usage"
+      ],
+      "sha256": "0ceb8d7eea8a4e9250d686a5a9482f87fb4c454873673f8131a9ce80eb2c48f7"
+    },
+    {
+      "path": "transcripts/vllm/response_reasoning.json",
+      "protocol": "openai_chat",
+      "implementation": "vllm",
+      "kind": "response",
+      "transport": null,
+      "frames": null,
+      "description": "Synthetic vLLM Chat response keeps native reasoning separate from the answer text.",
+      "source": "Project-authored synthetic payload derived from https://docs.vllm.ai/en/stable/features/reasoning_outputs/ (retrieved 2026-09-22): message.reasoning is separate from message.content. Illustrative model, ID and usage; not a live server capture.",
+      "asserts": [
+        "finish_reason",
+        "reasoning_content",
+        "text",
+        "tool_calls",
+        "usage"
+      ],
+      "sha256": "977c99cbf73008b11ab10f34f8308b821cf92a4814217900375a1600452b0ad0"
+    },
+    {
+      "path": "transcripts/vllm/stream_reasoning_tool_call.json",
+      "protocol": "openai_chat",
+      "implementation": "vllm",
+      "kind": "stream",
+      "transport": "sse",
+      "frames": 8,
+      "description": "Synthetic vLLM Chat stream accumulates reasoning separately while reassembling indexed tool arguments split inside a JSON string.",
+      "source": "Project-authored synthetic payload derived from https://docs.vllm.ai/en/stable/features/reasoning_outputs/ and https://docs.vllm.ai/en/stable/features/tool_calling/ (retrieved 2026-09-22): delta.reasoning is separate from content/tool calls; tool deltas use OpenAI Chat indices. Fragment boundaries, model and IDs are illustrative; not a live server capture or a claim about a particular model/parser configuration.",
+      "asserts": [
+        "finish_reason",
+        "reasoning_content",
+        "text",
+        "tool_calls"
+      ],
+      "sha256": "138cea84b1ef1c1673dcfc91f38e6b65fb94cdf96e49523c379bdee5092924c3"
+    }
+  ]
+}

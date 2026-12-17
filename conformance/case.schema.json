@@ -1,0 +1,199 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/llmserde/llmserde-providers/main/conformance/case.schema.json",
+  "title": "llmserde conformance case",
+  "description": "One provider payload copied from a vendor's own contract, together with the canonical values any correct implementation must produce from it. Format version 1.",
+  "type": "object",
+  "required": [
+    "protocol",
+    "implementation",
+    "description",
+    "source",
+    "expect"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "protocol": {
+      "description": "The wire contract the payload speaks. This is what the case asserts conformance to, and it is not a vendor: llama.cpp, Ollama's /v1 endpoint and any OpenAI-compatible gateway all speak `openai_chat`. A payload's protocol is decided by its shape, not by who served it. As with `implementation`, membership of this enum is vocabulary rather than a support claim.",
+      "enum": [
+        "openai_chat",
+        "openai_responses",
+        "anthropic_messages",
+        "google_generate_content",
+        "ollama_native"
+      ]
+    },
+    "implementation": {
+      "description": "Who served the payload. Distinct from `protocol` because the interesting question is the cross product: Qwen exposes openai_chat, openai_responses and anthropic_messages as three separate compatibility surfaces, and Ollama serves both openai_chat and its own ollama_native. A case is evidence that one implementation spoke one contract correctly, and collapsing the two into a single `provider` field could not say that. Listing a name here says only that the format can describe it, NOT that any evidence exists for it: the enum is vocabulary, and `coverage` in index.json is the claim. An implementation with no case is absent from `coverage` however prominently it appears in this list.",
+      "enum": [
+        "openai",
+        "anthropic",
+        "google",
+        "mistral",
+        "llama_cpp",
+        "ollama",
+        "vllm",
+        "qwen",
+        "kimi"
+      ]
+    },
+    "description": {
+      "description": "What this case pins down, in one line.",
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "description": "Where the payload came from: a vendor document, SDK type, or a captured response. A fixture with no provenance is not evidence.",
+      "type": "string",
+      "minLength": 1
+    },
+    "response": {
+      "description": "A complete non-streaming provider response body. Mutually exclusive with `stream`.",
+      "type": "object"
+    },
+    "transport": {
+      "description": "How the stream frames arrive on the wire. `sse` frames are the value of an SSE `data:` field, already unfolded if the server sent several `data:` lines per event. `ndjson` frames are whole lines. Required with `stream`.",
+      "enum": [
+        "sse",
+        "ndjson"
+      ]
+    },
+    "stream": {
+      "description": "Stream frames in order. A frame is either the payload string, or an object when the case needs to carry the SSE event name too. Mutually exclusive with `response`.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "oneOf": [
+          {
+            "description": "The frame payload.",
+            "type": "string"
+          },
+          {
+            "type": "object",
+            "required": [
+              "data"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "event": {
+                "description": "The SSE `event:` field. Anthropic sends one on every frame; implementations that dispatch on it rather than on the payload's own `type` need it to replay this case faithfully.",
+                "type": "string"
+              },
+              "data": {
+                "description": "The frame payload.",
+                "type": "string"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "expect": {
+      "description": "Canonical values, expressed provider-agnostically. Every key is optional individually, but a case must assert something: an empty `expect` is a case that cannot fail.",
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "description": "The assistant's text. For a stream, the concatenation of every text delta in order. For `openai_responses`, the concatenation of every `output_text` part across every message item -- an answer split over two message items is normal there.",
+          "type": "string"
+        },
+        "finish_reason": {
+          "description": "Canonical finish reason. The four modelled values, or the vendor's own string verbatim when it maps to none of them.",
+          "type": "string",
+          "examples": [
+            "stop",
+            "length",
+            "tool_calls",
+            "content_filter"
+          ]
+        },
+        "tool_calls": {
+          "description": "Tool calls in order, with arguments as a JSON-encoded string. Providers that send an arguments object (Ollama native) are expected to re-encode.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "arguments": {
+                "type": "string"
+              },
+              "call_id": {
+                "description": "The identifier a tool result must echo back. `openai_responses` distinguishes it from the output item's own `id`; the chat contracts have a single identifier and it belongs here too. Asserting it matters because a decoder that drops or invents the id produces a conversation the model never sees the result of, and every other assertion in a tool case still passes.",
+                "type": "string"
+              }
+            }
+          }
+        },
+        "usage": {
+          "description": "Canonical token accounting. A provider that reports only some counts is expected to derive the rest where the arithmetic is unambiguous.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "prompt_tokens": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "completion_tokens": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "total_tokens": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "input_tokens": {
+              "description": "`openai_responses` token accounting. Not a synonym for `prompt_tokens`: it is what that contract reports, and renaming it would assert an equivalence nothing has checked.",
+              "type": "integer",
+              "minimum": 0
+            },
+            "output_tokens": {
+              "description": "`openai_responses` generated-token count. See `input_tokens`.",
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "status": {
+          "description": "The response's lifecycle state, for protocols that have one. `openai_responses` reports `completed` / `incomplete` / `failed` where the chat contracts report a per-choice `finish_reason`; they are different facts and are asserted separately rather than mapped onto each other.",
+          "type": "string",
+          "examples": [
+            "completed",
+            "incomplete",
+            "failed"
+          ]
+        },
+        "reasoning_content": {
+          "description": "Extended thinking / reasoning the model emitted, kept separate from the answer. Asserting it is how a case pins that reasoning was PRESERVED rather than merely kept out of the text: without this key a decoder that discards thinking blocks entirely passes every case that only checks `text`.",
+          "type": "string"
+        }
+      }
+    }
+  },
+  "oneOf": [
+    {
+      "required": [
+        "response"
+      ],
+      "not": {
+        "required": [
+          "stream"
+        ]
+      }
+    },
+    {
+      "required": [
+        "stream",
+        "transport"
+      ],
+      "not": {
+        "required": [
+          "response"
+        ]
+      }
+    }
+  ]
+}

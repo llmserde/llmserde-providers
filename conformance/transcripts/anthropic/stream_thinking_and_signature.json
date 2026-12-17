@@ -1,0 +1,70 @@
+{
+  "protocol": "anthropic_messages",
+  "implementation": "anthropic",
+  "description": "Extended thinking stream: a thinking block (thinking_delta x3 then signature_delta) precedes the visible text block, and the assistant text is the text_delta payloads only -- never the thinking or the signature",
+  "source": "anthropic-sdk-typescript src/resources/messages/messages.ts (downloaded 2026-09-05 from github.com/anthropics/anthropic-sdk-typescript). Frame shapes: RawMessageStartEvent{message: Message}, RawContentBlockStartEvent{content_block, index, type} whose content_block union includes ThinkingBlock{signature, thinking, type:'thinking'} and TextBlock{citations, text}, RawContentBlockDeltaEvent{delta, index, type} whose RawContentBlockDelta union is TextDelta{text,'text_delta'} | InputJSONDelta | CitationsDelta | ThinkingDelta{thinking,'thinking_delta'} | SignatureDelta{signature,'signature_delta'}, RawContentBlockStopEvent{index, type}, RawMessageDeltaEvent{delta, type, usage: MessageDeltaUsage}, RawMessageStopEvent{type}. Delta ordering: the SignatureDelta doc comment states the signature is \"Delivered in a `signature_delta` event just before the block's `content_block_stop` event\"; the ThinkingDelta doc comment states successive thinking_delta values concatenate into the block's own `thinking` field, i.e. into the thinking block and not into any text block. No terminal restatement: RawMessageDeltaEvent.Delta declares exactly container, stop_details, stop_reason and stop_sequence -- no content -- and RawMessageStopEvent declares only `type`, so the deltas are the sole source of the message text and dropping one is unrecoverable. Message.stop_reason doc: 'end_turn' is the natural stopping point, and it is null in message_start and non-null afterwards. The two usage shapes differ and the frames copy each one whole: message_start carries Message.usage (Usage: cache_creation, cache_creation_input_tokens, cache_read_input_tokens, inference_geo, input_tokens, output_tokens, output_tokens_details, server_tool_use, service_tier), while message_delta carries MessageDeltaUsage, which declares only cache_creation_input_tokens, cache_read_input_tokens, input_tokens, output_tokens, output_tokens_details and server_tool_use -- no service_tier. MessageDeltaUsage.output_tokens is 'the cumulative number of output tokens which were used' and output_tokens_details.thinking_tokens is a read-only decomposition, 'always <= output_tokens', with output_tokens remaining 'the inclusive, authoritative total used for billing'.",
+  "transport": "sse",
+  "stream": [
+    {
+      "event": "message_start",
+      "data": "{\"type\":\"message_start\",\"message\":{\"id\":\"msg_01ThinkSig9Qm2XbVr\",\"type\":\"message\",\"role\":\"assistant\",\"model\":\"claude-sonnet-5\",\"content\":[],\"container\":null,\"stop_reason\":null,\"stop_sequence\":null,\"stop_details\":null,\"usage\":{\"input_tokens\":42,\"output_tokens\":3,\"cache_creation\":null,\"cache_creation_input_tokens\":null,\"cache_read_input_tokens\":null,\"inference_geo\":null,\"output_tokens_details\":{\"thinking_tokens\":0},\"server_tool_use\":null,\"service_tier\":\"standard\"}}}"
+    },
+    {
+      "event": "content_block_start",
+      "data": "{\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"thinking\",\"thinking\":\"\",\"signature\":\"\"}}"
+    },
+    {
+      "event": "content_block_delta",
+      "data": "{\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"thinking_delta\",\"thinking\":\"Let me work through this carefully. \"}}"
+    },
+    {
+      "event": "content_block_delta",
+      "data": "{\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"thinking_delta\",\"thinking\":\"The user asked for the capital of Australia. \"}}"
+    },
+    {
+      "event": "content_block_delta",
+      "data": "{\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"thinking_delta\",\"thinking\":\"It is Canberra, not Sydney and not Melbourne.\"}}"
+    },
+    {
+      "event": "content_block_delta",
+      "data": "{\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"signature_delta\",\"signature\":\"EqQBCgIYAhIM1gbcDa9GJwZA2b3hGgxBdjrkzLoky3dl1pkiMOYdsQ3rTVc1nCPYyRfeCLZOKrfDBQhLtxIYVCrYPTXWCbGRQyPvzMQ0pJqIgxpqKAE=\"}}"
+    },
+    {
+      "event": "content_block_stop",
+      "data": "{\"type\":\"content_block_stop\",\"index\":0}"
+    },
+    {
+      "event": "content_block_start",
+      "data": "{\"type\":\"content_block_start\",\"index\":1,\"content_block\":{\"type\":\"text\",\"text\":\"\",\"citations\":null}}"
+    },
+    {
+      "event": "content_block_delta",
+      "data": "{\"type\":\"content_block_delta\",\"index\":1,\"delta\":{\"type\":\"text_delta\",\"text\":\"The capital of Australia is \"}}"
+    },
+    {
+      "event": "content_block_delta",
+      "data": "{\"type\":\"content_block_delta\",\"index\":1,\"delta\":{\"type\":\"text_delta\",\"text\":\"Canberra.\"}}"
+    },
+    {
+      "event": "content_block_stop",
+      "data": "{\"type\":\"content_block_stop\",\"index\":1}"
+    },
+    {
+      "event": "message_delta",
+      "data": "{\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\",\"stop_sequence\":null,\"stop_details\":null,\"container\":null},\"usage\":{\"input_tokens\":42,\"output_tokens\":187,\"cache_creation_input_tokens\":null,\"cache_read_input_tokens\":null,\"output_tokens_details\":{\"thinking_tokens\":142},\"server_tool_use\":null}}"
+    },
+    {
+      "event": "message_stop",
+      "data": "{\"type\":\"message_stop\"}"
+    }
+  ],
+  "expect": {
+    "text": "The capital of Australia is Canberra.",
+    "finish_reason": "stop",
+    "usage": {
+      "prompt_tokens": 42,
+      "completion_tokens": 187,
+      "total_tokens": 229
+    }
+  }
+}

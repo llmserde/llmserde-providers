@@ -1,0 +1,69 @@
+[package]
+name = "llmserde-providers"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+description = "Provider adapters and canonical chat transport types for llmserde"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/llmserde/llmserde-providers"
+documentation = "https://docs.rs/llmserde-providers"
+readme = "README.md"
+keywords = ["llm", "openai", "anthropic", "google"]
+categories = ["encoding", "web-programming"]
+# These source-only harnesses import the path-only llmserde dev-dependency,
+# which Cargo removes from published manifests. Keep package tests self-contained.
+# `boundary_tests.rs` is here for that reason and not because it needs a network
+# or a key: it replays the committed MCP-boundary suite through llmserde's own
+# parser, and the suite itself still ships under `conformance/`.
+exclude = [
+    "tests/ollama_live_tests.rs",
+    "tests/openai_compatible_live_tests.rs",
+    "tests/ollama_model_matrix_tests.rs",
+    "tests/openai_hosted_compatible_live_tests.rs",
+    "tests/boundary_tests.rs",
+]
+
+
+[workspace]
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+
+[features]
+default = ["openai"]
+openai = []
+anthropic = []
+google = []
+mistral = []
+ollama = []
+# OpenAI's Responses API. A separate protocol family from chat completions, not
+# a dialect of it, so it is its own feature rather than part of `openai`: a
+# caller who only speaks chat completions should not compile it.
+openai-responses = []
+all-providers = ["openai", "anthropic", "google", "mistral", "ollama", "openai-responses"]
+schema = ["dep:llmserde-jsonschema", "dep:schemars"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tracing = "0.1"
+llmserde-jsonschema = { path = "../llmserde-jsonschema", version = "=0.1.0", optional = true }
+schemars = { version = "1", optional = true }
+
+[dev-dependencies]
+# Path-only (no `version` key) on purpose: llmserde depends on this crate, so a
+# versioned dev-dependency back onto it would be a publish-time cycle that
+# crates.io rejects. Cargo omits version-less dev-dependencies from the
+# published manifest, which breaks the cycle without weakening local testing.
+llmserde = { path = "../llmserde", features = ["all-providers"] }
+# The conformance corpus is published for other implementations to replay, so
+# its cases are validated against `conformance/case.schema.json` here rather
+# than trusted to stay in shape.
+jsonschema = { version = "0.49", default-features = false }
+pretty_assertions = "1"
+sha2 = "0.10"
+schemars = "1"
+serde_json = "1"
+ureq = { version = "2", features = ["json"] }

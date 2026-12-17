@@ -1,0 +1,92 @@
+{
+  "protocol": "anthropic_messages",
+  "implementation": "anthropic",
+  "description": "Non-streaming Message whose content leads with a server_tool_use block and a web_search_tool_result block -- both real members of Anthropic's response ContentBlock union, and the second one a block type this crate does not model -- before the text block: neither block may abort the decode, neither may contribute a character to text, and neither may surface as a tool call, while the text block's text, end_turn -> \"stop\" and the derived usage counts still come through",
+  "source": "anthropic-sdk-typescript src/resources/messages/messages.ts (downloaded 2026-09-05). Envelope: `Message` (id, container, content: Array<ContentBlock>, model, role, stop_details, stop_reason, stop_sequence, type, usage). `ContentBlock` is the union TextBlock | ThinkingBlock | RedactedThinkingBlock | ToolUseBlock | ServerToolUseBlock | WebSearchToolResultBlock | WebFetchToolResultBlock | CodeExecutionToolResultBlock | BashCodeExecutionToolResultBlock | TextEditorCodeExecutionToolResultBlock | ToolSearchToolResultBlock | ContainerUploadBlock -- so the two blocks used here are real members of the response union, not invented types. Block shapes: `ServerToolUseBlock` (id, caller, input: unknown, name: one of 'web_search' | 'web_fetch' | 'code_execution' | 'bash_code_execution' | 'text_editor_code_execution' | 'tool_search_tool_regex' | 'tool_search_tool_bm25', type: 'server_tool_use'); `WebSearchToolResultBlock` (caller, content: WebSearchToolResultBlockContent, tool_use_id, type: 'web_search_tool_result') with content here the Array<WebSearchResultBlock> arm, each `WebSearchResultBlock` (encrypted_content, page_age: string | null, title, type: 'web_search_result', url); `DirectCaller` ({ type: 'direct' }) for the `caller` field both blocks require; `TextBlock` (citations: Array<TextCitation> | null, text, type: 'text') with a `CitationsWebSearchResultLocation` (cited_text, encrypted_index, title: string | null, type: 'web_search_result_location', url) from the `TextCitation` union; `Usage` (cache_creation, cache_creation_input_tokens, cache_read_input_tokens, inference_geo, input_tokens, output_tokens, output_tokens_details, server_tool_use, service_tier) with `ServerToolUsage` (web_fetch_requests, web_search_requests) and no total field of any kind, so total_tokens must be derived as 214 + 96 = 310. `StopReason` = end_turn | max_tokens | stop_sequence | tool_use | pause_turn | refusal | model_context_window_exceeded; end_turn is the reason here because the server already ran the search and the turn finished -- the contract reserves tool_use for a turn paused waiting on the caller -- which is why `expect.tool_calls` is empty: nothing in this message is awaiting a tool result from the client. Model id `claude-sonnet-4-5-20250929` is a member of the SDK's `Model` union. The `encrypted_content` and `encrypted_index` values are opaque provider blobs, shortened here; no expectation depends on them. Why two blocks rather than one: `server_tool_use` is a block this crate has a variant for and deliberately does not surface, while `web_search_tool_result` is one it has never heard of, so the pair pins both halves of the rule -- a known-but-silent block and an unmodelled one behave identically at the canonical boundary. The text block's `citations` are carried so the payload is a faithful copy of what a search turn returns, but the canonical shape has nowhere to assert them and no expectation here depends on them.",
+  "response": {
+    "id": "msg_01CvKZ8pWq3nR7yTdLmXbF4s",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-5-20250929",
+    "container": null,
+    "content": [
+      {
+        "type": "server_tool_use",
+        "id": "srvtoolu_01Wq5r8TnKp2ZdVbXcM7jHyG",
+        "caller": {
+          "type": "direct"
+        },
+        "name": "web_search",
+        "input": {
+          "query": "when did Mount Fuji last erupt"
+        }
+      },
+      {
+        "type": "web_search_tool_result",
+        "caller": {
+          "type": "direct"
+        },
+        "tool_use_id": "srvtoolu_01Wq5r8TnKp2ZdVbXcM7jHyG",
+        "content": [
+          {
+            "type": "web_search_result",
+            "title": "Fujisan | Global Volcanism Program",
+            "url": "https://volcano.si.edu/volcano.cfm?vn=283030",
+            "page_age": "March 3, 2025",
+            "encrypted_content": "EqgBCioIAxgCIiQ2ZTBhNGYwOS1jMmYwLTQ2"
+          },
+          {
+            "type": "web_search_result",
+            "title": "Hoei eruption of Mount Fuji",
+            "url": "https://example.org/hoei-eruption",
+            "page_age": null,
+            "encrypted_content": "EqgBCioIAxgCIiQ5YjExZDdhMi1hMTBkLTQx"
+          }
+        ]
+      },
+      {
+        "type": "text",
+        "text": "Mount Fuji last erupted in 1707.",
+        "citations": [
+          {
+            "type": "web_search_result_location",
+            "cited_text": "The most recent eruption, known as the Hoei eruption, began on 16 December 1707 and ended on 24 February 1708.",
+            "encrypted_index": "Eo8BCioIAhgCIiQ4Y2QzMWJlNS0z",
+            "title": "Fujisan | Global Volcanism Program",
+            "url": "https://volcano.si.edu/volcano.cfm?vn=283030"
+          }
+        ]
+      }
+    ],
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "stop_details": null,
+    "usage": {
+      "input_tokens": 214,
+      "output_tokens": 96,
+      "cache_creation": {
+        "ephemeral_1h_input_tokens": 0,
+        "ephemeral_5m_input_tokens": 0
+      },
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "inference_geo": null,
+      "output_tokens_details": null,
+      "server_tool_use": {
+        "web_fetch_requests": 0,
+        "web_search_requests": 1
+      },
+      "service_tier": "standard"
+    }
+  },
+  "expect": {
+    "text": "Mount Fuji last erupted in 1707.",
+    "finish_reason": "stop",
+    "tool_calls": [],
+    "usage": {
+      "prompt_tokens": 214,
+      "completion_tokens": 96,
+      "total_tokens": 310
+    }
+  }
+}

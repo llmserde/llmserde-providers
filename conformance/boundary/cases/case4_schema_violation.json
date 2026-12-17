@@ -1,0 +1,58 @@
+{
+  "format_version": 1,
+  "protocol_revision": "2026-07-28",
+  "tool": {
+    "name": "get_forecast",
+    "input_schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "days": {
+          "description": "How many days ahead to forecast.",
+          "format": "uint8",
+          "maximum": 14,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "location": {
+          "description": "The place to forecast for, as the model wrote it.",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "location",
+        "days"
+      ],
+      "title": "ForecastArgs",
+      "type": "object"
+    }
+  },
+  "proposal": {
+    "fragments": [
+      "",
+      "{\"location\":\"Bos",
+      "ton\",\"days\":",
+      "30}"
+    ],
+    "terminal": true
+  },
+  "description": "Valid JSON, admissible to the Rust type, outside the advertised contract: 30 days against `maximum: 14`.",
+  "source": {
+    "kind": "synthetic",
+    "origin": "llmserde-client recipes/mcp-host at dadd47c550d95ccfd20625bb5c0221e3748e8577: the argument fragments carried by fixtures/case4_schema_violation.json, extracted from that fixture's synthetic OpenAI Chat Completions SSE chunks",
+    "dated": "2026-09-15"
+  },
+  "expect": {
+    "parser": {
+      "status": "accepted"
+    },
+    "schema": "failed",
+    "admission": "refused",
+    "dispatch": "not_sent",
+    "interaction": "not_started",
+    "result": "unavailable",
+    "outcome": "none",
+    "reason": "`days: 30` violates `maximum: 14` at /days. The text is well formed and a u8 holds 30 happily, so only validation against the original inputSchema, before deserialization, refuses it."
+  }
+}

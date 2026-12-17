@@ -1,0 +1,51 @@
+{
+  "protocol": "anthropic_messages",
+  "implementation": "anthropic",
+  "description": "Extended thinking: content is a thinking block then a text block. The visible text is the text block alone -- reasoning must never be concatenated into the answer -- and completion_tokens is the inclusive output_tokens, not output_tokens minus thinking_tokens",
+  "source": "anthropic-sdk-typescript src/resources/messages/messages.ts (downloaded 2026-09-05): interface Message (id, container, content, model, role, stop_details, stop_reason, stop_sequence, type, usage), type ContentBlock (TextBlock | ThinkingBlock | ...), interface ThinkingBlock {signature, thinking, type: 'thinking'}, interface TextBlock {citations, text, type: 'text'}, type StopReason ('end_turn' | 'max_tokens' | 'stop_sequence' | 'tool_use' | 'pause_turn' | 'refusal' | 'model_context_window_exceeded'), interface Usage (cache_creation, cache_creation_input_tokens, cache_read_input_tokens, inference_geo, input_tokens, output_tokens, output_tokens_details, server_tool_use, service_tier), interface OutputTokensDetails {thinking_tokens} whose doc states thinking_tokens is 'Always <= output_tokens' and that 'output_tokens remains the inclusive, authoritative total used for billing'",
+  "response": {
+    "id": "msg_01WqTgMbNfhZ2sQ8ryK4Vd7p",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-opus-4-6",
+    "container": null,
+    "content": [
+      {
+        "type": "thinking",
+        "thinking": "Let me spell the word out letter by letter: s-t-r-a-w-b-e-r-r-y. The letter r appears at position 3, position 8 and position 9. That is three occurrences. I should double-check the double r near the end: b-e-r-r-y, yes, two r's there plus the one in str-. Three.",
+        "signature": "EqQBCkYIBBgCKkDx0nRk7wJmYcU9pLb2fVQ4sT1aHhKcXo6mZzB8vNdRj2WqAyLtEu0pIfGnKsVbMcXwDrTiPlYoZaQeHnBsMdRxEgyF3kNvJpQrTsUwXyIaDPl6mCnBxAqZeRtYuwoiMHc9dJfKgLpQnMsVtBxZaRcEwYiUoPdHkTlGmNjSvFbXqAyWzCnRePuIhLtMoDkQXFAg"
+      },
+      {
+        "type": "text",
+        "text": "There are 3 r's in \"strawberry\".",
+        "citations": null
+      }
+    ],
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "stop_details": null,
+    "usage": {
+      "input_tokens": 82,
+      "output_tokens": 214,
+      "output_tokens_details": {
+        "thinking_tokens": 191
+      },
+      "cache_creation": null,
+      "cache_creation_input_tokens": null,
+      "cache_read_input_tokens": null,
+      "inference_geo": null,
+      "server_tool_use": null,
+      "service_tier": "standard"
+    }
+  },
+  "expect": {
+    "text": "There are 3 r's in \"strawberry\".",
+    "finish_reason": "stop",
+    "usage": {
+      "prompt_tokens": 82,
+      "completion_tokens": 214,
+      "total_tokens": 296
+    },
+    "reasoning_content": "Let me spell the word out letter by letter: s-t-r-a-w-b-e-r-r-y. The letter r appears at position 3, position 8 and position 9. That is three occurrences. I should double-check the double r near the end: b-e-r-r-y, yes, two r's there plus the one in str-. Three."
+  }
+}

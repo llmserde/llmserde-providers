@@ -1,0 +1,197 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/llmserde/llmserde-providers/main/conformance/report.schema.json",
+  "title": "llmserde conformance report",
+  "description": "What one implementation of the corpus produced when it replayed the cases. Deliberately a separate document from `case.schema.json`: a case is evidence about a *contract* and is the same for everyone, while a result is what one piece of software did with it and differs between them and between versions. Putting results in the case file would mean every implementation's outcome editing the shared evidence.",
+  "type": "object",
+  "required": [
+    "reporter",
+    "corpus",
+    "results"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "reporter": {
+      "description": "What ran the corpus, with a version. `llmserde-providers@0.1.0`, `some-python-client@1.7`. A report with no version cannot be compared against the next one, which is the only thing reports are for.",
+      "type": "string",
+      "minLength": 1
+    },
+    "corpus": {
+      "description": "Which corpus was replayed: the `format_version` and the digest of the index it came from. A report against an unnamed corpus cannot be reproduced.",
+      "type": "object",
+      "required": [
+        "format_version",
+        "index_sha256"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "format_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "index_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "release": {
+          "description": "The corpus release tag, when the report ran against a published one.",
+          "type": "string"
+        }
+      }
+    },
+    "results": {
+      "description": "One entry per case attempted. A case absent from this array was not considered; a case that was considered and skipped is `not_run` with a reason, because those are different facts.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "case",
+          "status"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "case": {
+            "description": "The case's `path` as it appears in `index.json`.",
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "description": "What happened. Four states on purpose: `unsupported` and `fail` are the pair that matters, because 'we do not implement this' and 'we implement it wrongly' are opposite facts about an implementation and collapsing them into a cross flatters the second one.",
+            "enum": [
+              "pass",
+              "fail",
+              "unsupported",
+              "not_run"
+            ]
+          },
+          "fidelity": {
+            "description": "Preservation measured independently of assertion success. unknown means no preservation oracle ran. exact requires an explicit preservation scope and equality oracle; selected-field assertions alone do not establish it.",
+            "enum": [
+              "exact",
+              "canonicalized",
+              "lossy",
+              "unknown"
+            ]
+          },
+          "detail": {
+            "description": "Why, for anything other than an exact pass. The assertion that failed, the feature not implemented, what was dropped. A `fail` or `lossy` row without this is not actionable by whoever reads the report.",
+            "type": "string",
+            "minLength": 1
+          },
+          "preservation": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "scope",
+              "equality",
+              "oracle"
+            ],
+            "properties": {
+              "scope": {
+                "type": "string",
+                "minLength": 1
+              },
+              "equality": {
+                "type": "string",
+                "minLength": 1
+              },
+              "oracle": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "description": "Declared preservation scope, equality rule and identifiable oracle/test. Validation does not establish that the oracle ran or is correct."
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "const": "pass"
+                }
+              },
+              "required": [
+                "status"
+              ]
+            },
+            "then": {
+              "required": [
+                "fidelity"
+              ]
+            }
+          },
+          {
+            "if": {
+              "anyOf": [
+                {
+                  "properties": {
+                    "status": {
+                      "const": "fail"
+                    }
+                  },
+                  "required": [
+                    "status"
+                  ]
+                },
+                {
+                  "properties": {
+                    "status": {
+                      "const": "unsupported"
+                    }
+                  },
+                  "required": [
+                    "status"
+                  ]
+                },
+                {
+                  "properties": {
+                    "fidelity": {
+                      "const": "lossy"
+                    }
+                  },
+                  "required": [
+                    "fidelity"
+                  ]
+                },
+                {
+                  "properties": {
+                    "status": {
+                      "const": "not_run"
+                    }
+                  },
+                  "required": [
+                    "status"
+                  ]
+                }
+              ]
+            },
+            "then": {
+              "required": [
+                "detail"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "fidelity": {
+                  "const": "exact"
+                }
+              },
+              "required": [
+                "fidelity"
+              ]
+            },
+            "then": {
+              "required": [
+                "preservation"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  }
+}

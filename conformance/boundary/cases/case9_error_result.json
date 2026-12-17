@@ -1,0 +1,72 @@
+{
+  "format_version": 1,
+  "protocol_revision": "2026-07-28",
+  "tool": {
+    "name": "get_forecast",
+    "input_schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false,
+      "properties": {
+        "days": {
+          "description": "How many days ahead to forecast.",
+          "format": "uint8",
+          "maximum": 14,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "location": {
+          "description": "The place to forecast for, as the model wrote it.",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "location",
+        "days"
+      ],
+      "title": "ForecastArgs",
+      "type": "object"
+    }
+  },
+  "proposal": {
+    "fragments": [
+      "",
+      "{\"loc",
+      "ation\":\"Bos",
+      "ton, MA\",",
+      "\"da",
+      "ys\":3}"
+    ],
+    "terminal": true
+  },
+  "response": {
+    "result_type": "complete",
+    "is_error": true,
+    "structured_content": {
+      "content": [
+        {
+          "type": "text",
+          "text": "No forecast provider is configured for \"Boston, MA\"."
+        }
+      ]
+    }
+  },
+  "description": "The same admitted arguments answered with a tool execution error: a result, `resultType: complete`, with `isError: true`, carrying error content as feedback for the model.",
+  "source": {
+    "kind": "synthetic",
+    "origin": "MCP protocol revision 2026-07-28, the `tools/call` result shapes: a tool execution error is a RESULT with resultType complete and isError true, not a protocol error and not a distinct resultType. Case 1's proposal is reused byte for byte so the only difference between the two cases is the recorded reply",
+    "dated": "2026-09-15"
+  },
+  "expect": {
+    "parser": {
+      "status": "accepted"
+    },
+    "schema": "passed",
+    "admission": "allowed",
+    "dispatch": "sent",
+    "interaction": "error",
+    "result": "available",
+    "outcome": "failed",
+    "reason": "The arguments were admitted and the call was sent; the server answered with a complete result flagged isError, so a result IS available -- distinct from case 8's absence of one -- and the interaction ended in error because that result is unsuccessful. Outcome is `failed`: the content is feedback for the model to self-correct with, never an application-usable value. The failure belongs to the tool, not to the boundary, and recording it as a refused dispatch or as an absent result would hide a request that was delivered and may already have had effects."
+  }
+}

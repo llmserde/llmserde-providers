@@ -1,0 +1,47 @@
+{
+  "protocol": "anthropic_messages",
+  "implementation": "anthropic",
+  "description": "stop_reason \"refusal\" with a non-null stop_details: a stop reason this contract added recently and the canonical set does not model, so it is passed through verbatim rather than coerced to \"stop\"",
+  "source": "Anthropic anthropic-sdk-typescript, src/resources/messages/messages.ts (fetched 2026-09-05): `Message` (id, container, content, model, role, stop_details, stop_reason, stop_sequence, type, usage), `StopReason` = end_turn | max_tokens | stop_sequence | tool_use | pause_turn | refusal | model_context_window_exceeded, `RefusalStopDetails` (category, explanation, type: 'refusal'), `TextBlock` (citations, text, type), `Usage` (cache_creation, cache_creation_input_tokens, cache_read_input_tokens, inference_geo, input_tokens, output_tokens, output_tokens_details, server_tool_use, service_tier), `OutputTokensDetails` (thinking_tokens). Message.stop_reason doc: \"refusal\": when streaming classifiers intervene to handle potential policy violations; in non-streaming mode stop_reason is always non-null.",
+  "response": {
+    "id": "msg_01RfsL9kPq2mVhCz7Yb4TnEx",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "container": null,
+    "content": [
+      {
+        "type": "text",
+        "text": "Coordinated vulnerability disclosure usually starts with a private report to the vendor, and",
+        "citations": null
+      }
+    ],
+    "stop_reason": "refusal",
+    "stop_sequence": null,
+    "stop_details": {
+      "category": "cyber",
+      "explanation": "The request could enable cyber harm, such as malware or exploit development.",
+      "type": "refusal"
+    },
+    "usage": {
+      "cache_creation": null,
+      "cache_creation_input_tokens": null,
+      "cache_read_input_tokens": null,
+      "inference_geo": null,
+      "input_tokens": 412,
+      "output_tokens": 27,
+      "output_tokens_details": null,
+      "server_tool_use": null,
+      "service_tier": "standard"
+    }
+  },
+  "expect": {
+    "text": "Coordinated vulnerability disclosure usually starts with a private report to the vendor, and",
+    "finish_reason": "refusal",
+    "usage": {
+      "prompt_tokens": 412,
+      "completion_tokens": 27,
+      "total_tokens": 439
+    }
+  }
+}

@@ -1,0 +1,64 @@
+{
+  "format_version": 1,
+  "protocol_revision": "2026-07-28",
+  "tool": {
+    "name": "schedule_report",
+    "input_schema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "ScheduleReportArgs",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "window": {
+          "description": "Start and end day, in that order.",
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "string",
+              "minLength": 1
+            }
+          ],
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "days": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 14
+        }
+      },
+      "required": [
+        "window",
+        "days"
+      ]
+    }
+  },
+  "proposal": {
+    "arguments": "{\"window\":[\"2026-09-15\",\"2026-09-22\"],\"days\":7}"
+  },
+  "response": {
+    "result_type": "complete"
+  },
+  "description": "A schema that declares Draft 2020-12 explicitly and uses `prefixItems`, which only that dialect defines: the ordinary accepted path, with the dialect taken from the document.",
+  "source": {
+    "kind": "synthetic",
+    "origin": "Authored for this suite from JSON Schema 2020-12 core (`$schema` selects the dialect) and validation (`prefixItems` replaced draft-07's array form of `items`)",
+    "dated": "2026-09-15"
+  },
+  "expect": {
+    "parser": {
+      "status": "accepted"
+    },
+    "schema": "passed",
+    "admission": "allowed",
+    "dispatch": "sent",
+    "interaction": "completed",
+    "result": "available",
+    "outcome": "succeeded",
+    "reason": "The dialect is read off the document rather than assumed, `prefixItems` is honoured under it, and the proposed window and day count satisfy the advertised schema; the admitted call is sent and answered with a complete result."
+  }
+}

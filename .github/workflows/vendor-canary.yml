@@ -1,0 +1,51 @@
+name: Vendor contract canary
+
+# Providers change their wire formats without notice. This checks each vendor's
+# own published contract on a schedule, so a change is discovered here rather
+# than by a user whose responses stopped decoding.
+#
+# Scheduled rather than per-push: it depends on external services, and a vendor
+# outage should not block a pull request.
+
+on:
+  schedule:
+    - cron: "0 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  canary:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      - name: Compare our decode against published vendor contracts
+        id: canary
+        run: python3 scripts/check-vendor-contracts.py --report "$RUNNER_TEMP/canary-report.json"
+      # Two different things fail this run, and the difference matters:
+      #
+      #   - a field this crate *depends on* is gone -> decoding is about to
+      #     break, and this is urgent;
+      #   - a vendor *added* fields -> check whether the relevant decode path
+      #     retains them; promote, retain or explicitly mark unsupported, add
+      #     regression evidence, then record the reviewed baseline.
+      #
+      # The second used to be silent: the script rewrote its own baseline on
+      # every run, so the drift it reported disappeared before anyone read it.
+      #
+      # One open issue tracks the canary. A later run comments on it only when
+      # the set of findings changes (scripts/canary-issue.py), so new drift is
+      # not hidden behind the first alert and repeated drift is not daily noise.
+      - name: Open or update the canary issue when findings change
+        if: failure()
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: python3 scripts/canary-issue.py --report "$RUNNER_TEMP/canary-report.json" --run-url "$RUN_URL"
