@@ -1,13 +1,35 @@
 # llmserde-providers
 
-**Provider adapters and canonical chat types for [`llmserde`](https://github.com/llmserde/llmserde).**
+LLMSerde parses untrusted LLM output into typed objects with an audit report.
 
-> **Version 0.1.0.** Check the [release record](https://llmserde.org/launch.html)
-> for crates.io availability and source revisions, or build from
-> [sibling checkouts](https://github.com/llmserde/llmserde-providers/blob/main/CONTRIBUTING.md).
-> Tests document behavior, with preservation coverage recorded separately.
+Convert chat requests, responses and stream events between Rust types and provider wire formats. The example builds a request locally without contacting a model.
 
-Rust representations for the implemented provider protocols. No HTTP client, no async, no runtime.
+## Install
+
+In a Rust project, add the [published crate](https://crates.io/crates/llmserde-providers/0.1.0).
+
+```sh
+cargo add 'llmserde-providers@=0.1.0'
+```
+
+Save this as `src/main.rs` and run `cargo run`.
+
+```rust
+use llmserde_providers::{convert::IntoProviderRequest, providers::openai::OpenAi};
+use llmserde_providers::types::{ChatRequest, Content, Message, Role};
+
+fn main() {
+    let mut request = ChatRequest { model: "example".into(), ..Default::default() };
+    let content = Content::Text("Hello".into());
+    request.messages.push(Message { role: Role::User, content, ..Default::default() });
+    let body = OpenAi::into_provider_request(&request).unwrap();
+    println!("{body:?}");
+}
+```
+
+[API documentation](https://docs.rs/llmserde-providers/0.1.0/llmserde_providers/) · [LLMSerde quickstarts](https://llmserde.org/getting-started.html)
+
+## Scope
 
 `llmserde-providers` owns:
 
