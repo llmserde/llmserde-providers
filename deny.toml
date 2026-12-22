@@ -1,11 +1,5 @@
-# cargo-deny configuration.
-#
-# Run with: cargo deny --all-features check
-#
-# The allowlist below is the set actually present in the family's dependency
-# graph, collected from `cargo metadata` across every crate — not a guess. An
-# earlier version of this file was written from the core crate's tree alone and
-# rejected two licences the CLI legitimately pulls in.
+# Run with cargo deny --all-features check.
+# The licence allowlist covers the whole family of crates.
 
 [advisories]
 version = 2
@@ -14,18 +8,9 @@ yanked = "deny"
 [bans]
 multiple-versions = "warn"
 wildcards = "deny"
-# The family is one crate per repository, wired with sibling `path`
-# dependencies. `llmserde-providers` intentionally dev-depends on `llmserde`
-# without a version: cargo omits version-less dev-dependencies from the
-# published manifest, which is what breaks the publish-time cycle between them.
-# That is a wildcard by construction, and it is correct.
+# Cargo omits the unversioned core dev-dependency at publication, avoiding a cycle.
 allow-wildcard-paths = true
-# The mechanical half of SCOPE.md. This crate is developed alongside a
-# proprietary agent runtime that consumes it, and the failure mode for an
-# open-core substrate is a dependency edge pointing the wrong way: once the
-# open crate needs the closed one, it is no longer usable on its own and no
-# longer honest to publish. The rule is easier to keep than to recover, so it
-# is a build failure rather than a review habit.
+# Keep the adapters independent of downstream applications. See SCOPE.md.
 deny = [
     { name = "hermesforge-runtime" },
     { name = "hermesforge-graph" },

@@ -1,11 +1,6 @@
 //! Enforce the `#[non_exhaustive]` policy from `PROVIDER_MAINTENANCE.md`.
 //!
-//! Provider APIs gain fields and variants continuously, so "which types may a
-//! vendor extend?" is a question this crate answers on every new type, forever.
-//! An audit found 76 public types and zero `#[non_exhaustive]`; that was not a
-//! decision anyone made, it was one nobody was prompted to make.
-//!
-//! This test reads the crate's own source and applies the policy:
+//! Check new public types against the way callers use them.
 //!
 //! - **Every public enum** is `#[non_exhaustive]`. On an enum the attribute
 //!   costs a wildcard arm when matching and nothing when constructing, and
@@ -15,18 +10,12 @@
 //!   Structs callers *build* stay exhaustive so struct literals keep working,
 //!   and each is listed below with the reason.
 //!
-//! A new public type fails this test until it is classified. That is the point:
-//! the failure is the prompt.
+//! Classify new structs in the source or the exception list below.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-/// Structs deliberately left exhaustive, with why.
-///
-/// Adding to this list is a decision to make callers' struct literals keep
-/// compiling at the cost of a future field being a breaking change. It is the
-/// right trade for types callers construct; it is the wrong trade for anything
-/// a provider sends.
+/// Callers construct these types with literals. Adding a field breaks that usage.
 const EXHAUSTIVE_BY_DESIGN: &[(&str, &str)] = &[
     // Zero-field markers used as type parameters. Never constructed as values.
     ("Anthropic", "provider marker type"),

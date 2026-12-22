@@ -1,44 +1,19 @@
 //! The OpenAI Responses protocol surface.
 //!
-//! Responses is not another spelling of Chat Completions, and it is not
-//! modelled as one. Chat Completions answers with `choices[].message`; Responses
-//! answers with an ordered `output` array whose items are messages, reasoning,
-//! tool calls of two dozen kinds, and whatever OpenAI adds next. It carries
-//! conversation state, background execution and status semantics that
-//! `ChatRequest` has nowhere to put. Forcing the two together would make one of
-//! them lie, so this module is a separate family alongside
-//! [`crate::types`] rather than an extension of it.
+//! Responses uses an ordered `output` array with messages, reasoning and tool
+//! calls. Its request and lifecycle types represent conversation state,
+//! background execution and completion status separately from the chat types
+//! in [`crate::types`]. Compatibility with other Responses endpoints, including
+//! Qwen, requires separate evidence for the parameters each endpoint honors.
 //!
-//! # These are OpenAI's shapes, not a neutral canon — yet
+//! # Output items and stream events
 //!
-//! The chat types in [`crate::types`] are provider-neutral because six
-//! providers earned that: the abstraction was extracted from implementations
-//! that already existed. Nothing comparable has happened here. This module
-//! models **the OpenAI Responses wire contract**, and the names are deliberately
-//! not promises of neutrality.
-//!
-//! Alibaba's Qwen exposes an OpenAI-compatible Responses endpoint and documents
-//! that the compatibility is imperfect — some OpenAI parameters are accepted and
-//! ignored. When that second implementation is actually replayed against this
-//! corpus, the differences it exposes are what should decide which of these
-//! fields are protocol and which are OpenAI's. Until then, generalising would be
-//! guessing, and this crate does not guess.
-//!
-//! # What is modelled, and what is preserved
-//!
-//! The spine is modelled exactly: the response envelope, its status and usage,
-//! and the three output items that carry meaning for a caller who wants text or
-//! a tool call — `message`, `reasoning`, `function_call`. The upstream unions also include
-//! built-in tools (web search, code interpreter, MCP, shell, apply
-//! patch) whose semantics belong to whoever enabled that tool.
-//!
-//! Everything not modelled is kept verbatim as
-//! `OutputItem::Unknown` / `ResponseStreamEvent::Unknown` rather than
-//! dropped or flattened to a tag. A caller who enables a tool this crate has
-//! never heard of still gets its JSON value and can round-trip it. Original
-//! wire bytes, whitespace, numeric spelling and object ordering are not retained. That is the same rule the chat types follow, and it exists because the
-//! alternative — `#[serde(other)]` — silently discarded the object and made
-//! re-encoding a block OpenAI had just sent produce `{"type":"unknown"}`.
+//! [`OutputItem`] models `message`, `reasoning` and `function_call`. Other
+//! items, such as built-in tool calls, arrive as [`OutputItem::Unknown`].
+//! [`ResponseStreamEvent::Unknown`] serves the same purpose for stream events.
+//! Both variants retain the JSON value so it can be re-encoded. A unit
+//! `#[serde(other)]` variant would lose the payload. Original wire bytes,
+//! whitespace, numeric spelling and object ordering are outside this guarantee.
 
 mod accumulator;
 mod fidelity;

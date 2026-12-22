@@ -1,70 +1,69 @@
-# Contributing
+# Contributing to llmserde-providers
 
-Thanks for considering a contribution.
+A useful first change is a small example of a request or response the adapter
+handles incorrectly. Include the provider, endpoint, API version if known,
+crate version and features. Show the expected fields alongside what you got.
+Use synthetic data and leave out prompts, credentials and customer records.
+Report suspected vulnerabilities [privately](SECURITY.md).
 
-## The family layout
+## Reproduce a decoding difference
 
-Each crate lives in its own repository under
-[llmserde](https://github.com/llmserde), and they depend on each other
-through sibling `path` dependencies. Clone them next to one another:
+With just this repository and Python 3.10 or later, run the reference decoder
+from the repository root.
 
-```bash
-mkdir llmserde-family && cd llmserde-family
-for repo in llmserde llmserde-providers llmserde-jsonschema \
-            llmserde-typed llmserde-client llmserde-cli llmserde-bindings; do
-  git clone "https://github.com/llmserde/$repo.git"
-done
+```sh
+python3 conformance/examples/replay.py
+python3 scripts/test_replay.py
 ```
 
-CI reproduces this layout by checking out the siblings alongside the repo under
-test. A change spanning crates needs a PR per repository; link them to each
-other in the descriptions.
+Check the case statuses. The reference decoder covers a subset of protocols,
+so a successful run can still report unsupported cases.
 
-## What CI enforces
+- **Rust adapter regression** — add a failing example to the relevant test in
+  [tests/](tests/). [Vendor wire tests](tests/vendor_wire_contract_tests.rs)
+  show how to derive expectations from a provider contract. Cite the source,
+  check structured fields and include a control that should behave differently.
+- **Language-independent case** — edit [conformance/](conformance/README.md)
+  here. The [distribution](https://github.com/llmserde/llmserde-conformance)
+  is generated. Follow the [index update instructions](PROVIDER_MAINTENANCE.md#the-corpus-is-a-published-artefact)
+  and include the updated index with the case.
+- **Vendor API change** — check the [maintenance guide](PROVIDER_MAINTENANCE.md#what-to-do-with-a-reported-field)
+  before updating the comparison baseline.
 
-Run these before opening a PR:
+## Run the Rust tests
 
-```bash
-cargo test --all-features
-cargo clippy --all-features --all-targets -- -D warnings
+Use Rust 1.88 or later. A source build needs two sibling repositories.
+The test harness uses the core parser, and the optional schema feature uses
+`llmserde-jsonschema`. Starting in an empty directory, clone all three.
+
+```sh
+git clone https://github.com/llmserde/llmserde-providers.git
+git clone https://github.com/llmserde/llmserde.git
+git clone https://github.com/llmserde/llmserde-jsonschema.git
+cd llmserde-providers
+cargo test --locked --all-features --test vendor_wire_contract_tests
+```
+
+For a broader check, run the following commands. CI pins sibling revisions
+in [release/manifest.json](release/manifest.json) and also checks individual
+[feature combinations](.github/workflows/ci.yml).
+
+```sh
+cargo test --locked --all-features
+cargo clippy --locked --all-features --all-targets -- -D warnings
 cargo fmt --all --check
-cargo doc --no-deps --all-features
-cargo build --all-features            # on the crate's MSRV toolchain
+cargo doc --locked --no-deps --all-features
 ```
 
-`llmserde` additionally must pass `cargo test --no-default-features --all-targets`.
+## Review checklist
 
-## What we look for
+- Explain the behavior change and how to reproduce it. Link related pull
+  requests if a change spans repositories.
+- Keep provider behavior separate from application policy. Check [scope](SCOPE.md)
+  before adding a type. Update [the type policy test](tests/type_policy.rs)
+  for any new public type callers construct.
+- Bound work on untrusted input. Parsing must handle malformed data without
+  panicking. For performance fixes, test how the work scales with input size.
+- Make approximations opt-in and observable in the result.
 
-**Tests must be able to fail for the right reason.** An earlier audit found the
-suite green while real OpenAI, Gemini and Anthropic payloads were being rejected
-or silently stripped, because the fixtures encoded the implementation's
-assumptions instead of the vendors' contracts. Similarly, GBNF tests searched
-for substrings and so passed against a grammar that could not parse anything.
-
-Concretely:
-
-- Vendor behaviour is proven with payloads copied from vendor documentation, in
-  `tests/vendor_wire_contract_tests.rs`. Do not derive a fixture from what the
-  code currently produces.
-- Assert structural properties, not substring presence.
-- A performance fix needs a test that pins the complexity class, not the
-  wall-clock time.
-
-**Untrusted input.** Model output and provider responses are attacker-
-influenceable. New parsing paths need bounds, and anything reachable from a
-parse must not panic. See `SECURITY.md` for the threat model.
-
-**Approximations are explicit.** Anything that guesses is opt-in, defaults to
-off, and is reported through the outcome type. Do not add silent recovery.
-
-## Commit messages
-
-Explain why the change is correct, not only what changed. If you are fixing a
-defect, state how it manifested — a reproduction in the message is worth more
-than a description.
-
-## Licence
-
-By contributing you agree that your contributions are dual-licensed under
-MIT OR Apache-2.0, matching the project.
+Contributions are dual-licensed under MIT OR Apache-2.0, matching the project.

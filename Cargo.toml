@@ -11,11 +11,9 @@ documentation = "https://docs.rs/llmserde-providers"
 readme = "README.md"
 keywords = ["llm", "openai", "anthropic", "google"]
 categories = ["encoding", "web-programming"]
-# These source-only harnesses import the path-only llmserde dev-dependency,
-# which Cargo removes from published manifests. Keep package tests self-contained.
-# `boundary_tests.rs` is here for that reason and not because it needs a network
-# or a key: it replays the committed MCP-boundary suite through llmserde's own
-# parser, and the suite itself still ships under `conformance/`.
+# Cargo strips the path-only core dev-dependency from published manifests.
+# These harnesses need it, including the offline MCP boundary test. Its cases
+# remain available in the packaged conformance directory.
 exclude = [
     "tests/ollama_live_tests.rs",
     "tests/openai_compatible_live_tests.rs",
@@ -38,9 +36,7 @@ anthropic = []
 google = []
 mistral = []
 ollama = []
-# OpenAI's Responses API. A separate protocol family from chat completions, not
-# a dialect of it, so it is its own feature rather than part of `openai`: a
-# caller who only speaks chat completions should not compile it.
+# Responses has its own output types and event protocol.
 openai-responses = []
 all-providers = ["openai", "anthropic", "google", "mistral", "ollama", "openai-responses"]
 schema = ["dep:llmserde-jsonschema", "dep:schemars"]
@@ -54,10 +50,7 @@ llmserde-jsonschema = { path = "../llmserde-jsonschema", version = "=0.1.0", opt
 schemars = { version = "1", optional = true }
 
 [dev-dependencies]
-# Path-only (no `version` key) on purpose: llmserde depends on this crate, so a
-# versioned dev-dependency back onto it would be a publish-time cycle that
-# crates.io rejects. Cargo omits version-less dev-dependencies from the
-# published manifest, which breaks the cycle without weakening local testing.
+# A versioned dependency on core would create a publication cycle.
 llmserde = { path = "../llmserde", features = ["all-providers"] }
 # The conformance corpus is published for other implementations to replay, so
 # its cases are validated against `conformance/case.schema.json` here rather

@@ -151,43 +151,26 @@ unchanged. No rejection expectation is silently added to v1.
 
 ## The MCP-boundary suite
 
-[boundary/](boundary/README.md) is a **sibling suite, not part of this corpus**.
-A corpus case says what a provider payload means, which is an observation about
-a wire contract. A boundary case says what a host should do about a tool call a
-model proposed -- admit the arguments or refuse them, put a request on the
-wire or not, and what a reply that is not a completion means -- which is a
-policy decision. Keeping them apart is the point: a decision recorded as corpus
-evidence would read as a claim about a vendor.
+The [boundary suite](boundary/README.md) tests how a host handles a proposed
+tool call. The provider corpus tests how a decoder interprets a wire payload.
+Each has its own schema, index and expected results.
 
-It has its own [case schema](boundary/boundary.case.schema.json), its own index
-and its own count. The 30-case corpus, its format, its index hash and every
-existing report are untouched by anything in it.
+Run these commands from the directory containing this README. The first
+writes the report that the second validates.
 
 ```sh
-python3 examples/replay.py --suite boundary
-```
-
-The reference boundary decoder is one callable taking `(tool, proposal,
-response)` and returning five separate decisions -- admission, dispatch,
-interaction, result and outcome -- because a delivered call that has not
-finished is not a request that was never sent, and a tool-reported error
-result is not the same as no result at all: `result` says whether a
-`tools/call` result was received, and `outcome` says separately whether it is
-an application-usable value. It needs only the standard library except for
-schema validation: without an importable `jsonschema` module it marks that stage
-`unsupported`, which is a different fact from deciding a case wrongly. Rows use
-the same `pass`/`fail`/`unsupported`/`not_run` vocabulary, so the same validator
-checks a boundary report once told which suite it is:
-
-```sh
+python3 examples/replay.py --suite boundary --report boundary-report.json
 python3 examples/validate_report.py boundary-report.json --suite boundary
 ```
 
-A report names the index it was produced against, so the two suites' reports
-still cannot stand in for each other: a boundary report in the default corpus
-mode, and a corpus report under `--suite boundary`, are both refused.
-**Passing the boundary suite is not MCP conformance**; see its README for the
-decisions it takes and the claim limit.
+The reference decoder records admission, dispatch, interaction, result and
+outcome separately. A host may receive a tool result that the application
+cannot use. If the Python `jsonschema` module is unavailable, the reference
+marks cases requiring schema validation as `unsupported`. Check the status
+counts even when the report validates.
+
+A report identifies the suite index used to produce it. Use `--suite boundary`
+for both commands. Passing these cases does not establish MCP conformance.
 
 ## Contribute one case, without building Rust
 
@@ -208,8 +191,8 @@ python3 conformance/examples/replay.py
 python3 scripts/test_replay.py
 ```
 
-The boundary suite has the same two, with `--suite boundary`, plus
-`cargo test --test boundary_tests`.
+For the boundary suite, add `--suite boundary` to the index and replay
+commands. The Rust integration check is `cargo test --test boundary_tests`.
 
 After adding/changing a case, regenerate with
 `python3 scripts/build-conformance-index.py` (add `--suite boundary` for that

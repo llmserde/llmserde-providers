@@ -1,28 +1,18 @@
 # Keeping up with providers
 
-This crate models provider wire formats. Those formats change without
-notice, without versioning, and without changelogs anyone can subscribe to.
-Nothing here is ever finished.
-
-That is not a defect in the design — it is the job. This document is how the
-job is done so that it stays a routine chore rather than an emergency, and so
-that a second maintainer can pick it up from reading rather than archaeology.
-
----
+When a vendor changes a field, first check which requests, native types and
+canonical conversions use it. [Review the canary finding](#what-to-do-with-a-reported-field)
+and add a fixture that exercises the affected path.
 
 ## The two failure modes
 
-Every provider change lands in one of two buckets, and each has its own defence.
-
-| A vendor… | breaks us by | defence |
+| Vendor change | Risk | What to check |
 |---|---|---|
-| **adds** a field or a variant | our types dropping it, or our `enum` growing being a breaking change for callers | `extra` maps + `#[non_exhaustive]` |
-| **removes or renames** a field we read | our decode failing, or silently producing wrong values | the vendor canary's required-field list |
+| Adds a field or variant | A decoder drops the value or downstream matches break when a variant is added | Native `extra` maps, unknown variants and `#[non_exhaustive]` |
+| Renames or removes a field | Decoding fails or yields an incorrect default | The canary's required-field list and tests for missing values |
 
-Additions are constant and quiet. Removals are rare and loud. The tooling is
-designed to flag both kinds of changes for review. A missing required field also blocks baseline updates.
-
----
+A missing required field blocks baseline updates. Review additions even when
+the decoder still accepts the response.
 
 ## Defence 1: native field retention
 

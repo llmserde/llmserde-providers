@@ -201,13 +201,8 @@ pub struct ResponseUsage {
 
 /// One item in a response's `output` array.
 ///
-/// Three variants are modelled. The rest of OpenAI's two dozen item types —
-/// `web_search_call`, `code_interpreter_call`, `mcp_call`, `shell_call`,
-/// `apply_patch_call` and the others — are built-in tools whose meaning belongs
-/// to whoever turned that tool on, and arrive as [`Unknown`] carrying their
-/// exact payload.
-///
-/// [`Unknown`]: OutputItem::Unknown
+/// Unmodeled items, including built-in tool calls such as `web_search_call`,
+/// are preserved as JSON in [`OutputItem::Unknown`].
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(tag = "type", rename_all = "snake_case")]
 #[non_exhaustive]
@@ -219,10 +214,7 @@ pub enum OutputItem {
     Reasoning(ReasoningItem),
     /// A call to a caller-defined function.
     FunctionCall(ResponseFunctionCall),
-    /// An item type this crate does not model, preserved verbatim.
-    ///
-    /// See [`crate::responses`] for why this is untagged rather than
-    /// `#[serde(other)]`.
+    /// The original JSON value for an unmodeled item. See [`crate::responses`].
     #[serde(untagged)]
     Unknown(Value),
 }

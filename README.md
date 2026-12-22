@@ -1,8 +1,10 @@
 # llmserde-providers
 
-LLMSerde parses untrusted LLM output into typed objects with an audit report.
+Use one Rust `ChatRequest` with different model providers. This crate converts
+requests to each provider’s format and decodes replies and stream events into
+shared Rust types. OpenAI Responses has its own request and event types.
 
-Convert chat requests, responses and stream events between Rust types and provider wire formats. The example builds a request locally without contacting a model.
+[Pick an adapter](PROVIDER_SELECTION.md) · [Check compatibility](COMPATIBILITY.md) · [Try the LLMSerde parser](https://llmserde.org/#try)
 
 ## Install
 
@@ -12,7 +14,8 @@ In a Rust project, add the [published crate](https://crates.io/crates/llmserde-p
 cargo add 'llmserde-providers@=0.1.0'
 ```
 
-Save this as `src/main.rs` and run `cargo run`.
+Save this as `src/main.rs` and run `cargo run`. It builds and prints an OpenAI
+Chat Completions request locally. No API key is needed.
 
 ```rust
 use llmserde_providers::{convert::IntoProviderRequest, providers::openai::OpenAi};
@@ -31,69 +34,30 @@ fn main() {
 
 ## Scope
 
-`llmserde-providers` owns:
+Use [llmserde-client](https://github.com/llmserde/llmserde-client) or your own
+HTTP client for authentication and transport. To parse JSON from the model’s
+answer, pass the completed text to [llmserde](https://github.com/llmserde/llmserde).
+Your application manages conversation history, retries and tool execution.
 
-- canonical request, response, and streaming types
-- provider request/response/event conversion
-- stateful stream decoding and response accumulation
-
-It intentionally does **not** own:
-
-- HTTP clients, auth, or transport lifecycle
-- transcript repair, resume-time message merging, or tool-result recovery
-- UI stream modes, trace presentation, or app-specific event models
-- heartbeat/liveness management or retry policy outside provider event decoding
-
-That list is a rule, not a description of the current state:
-[`SCOPE.md`](SCOPE.md) — **no type exists here because one downstream consumer
-wants it.** This crate is developed alongside a proprietary runtime that uses
-it, and `cargo-deny` fails the build on a dependency edge pointing that way.
-
-```rust
-use llmserde_providers::convert::IntoProviderRequest;
-use llmserde_providers::providers::openai::OpenAi;
-use llmserde_providers::types::{ChatRequest, Content, Message, Role};
-
-let request = ChatRequest {
-    model: "gpt-4o-mini".into(),
-    messages: vec![Message {
-        role: Role::User,
-        content: Content::Text("Hello".into()),
-        ..Default::default()
-    }],
-    ..Default::default()
-};
-
-let native = OpenAi::into_provider_request(&request).unwrap();
-let body = serde_json::to_string(&native).unwrap();
-// POST body to https://api.openai.com/v1/chat/completions
-```
+A proprietary runtime also uses these adapters. [The contribution rules](SCOPE.md)
+keep runtime dependencies and application policy out of this crate.
 
 ## Implemented adapter surfaces
 
-The table describes modeled/conversion surfaces, not universal provider or model
-support. A checkmark means adapter code exists; it does not establish fixture
-coverage, live enforcement or deployment compatibility. See the
-[scoped support policy](https://github.com/llmserde/llmserde/blob/main/docs/SUPPORT.md)
-and [derived corpus coverage](conformance/README.md). Launch-priority protocol
-verification and identified local/hosted observations are separate evidence.
+The [compatibility matrix](COMPATIBILITY.md#modeled-adapter-capabilities)
+lists request, tool, streaming and multimodal capabilities by adapter.
+The [support policy](https://github.com/llmserde/llmserde/blob/main/docs/SUPPORT.md)
+distinguishes implemented codecs from tested deployments. The initial release
+prioritizes OpenAI Chat, OpenAI Responses and Anthropic.
 
-| Provider | Feature | Structured output | Tool calling | Streaming | Images |
-|---|---|---|---|---|---|
-| OpenAI | `openai` (default) | ✅ | ✅ | ✅ | ✅ |
-| llama.cpp compatibility | `openai` | ✅ | ✅ | ✅ | ✅ |
-| vLLM Chat Completions | `openai` | ✅ | ✅ | ✅ | Native reasoning mapping; server knobs in `extra` |
-| Anthropic | `anthropic` | ✅ | ✅ | ✅ | ✅ |
-| Google Gemini | `google` | ✅ | ✅ | ✅ | ✅ |
-| Mistral | `mistral` | ✅ | ✅ | ✅ | — |
-| Ollama (OpenAI-compatible) | `ollama` | ✅ | ✅ | ✅ | — |
-| Ollama (native `/api/chat`) | `ollama` | ✅ | ✅ | ✅ NDJSON | `think`, `options`, `format`, `keep_alive` |
+- Choose a [Cargo feature](#cargo-features) for native APIs.
+- For vLLM, llama.cpp and [OpenAI-compatible gateways](#openai-compatible-gateways),
+  start with the default `openai` feature.
+- For cross-provider tests, [run the conformance cases](#conformance-cases).
 
 ### Before continuing a turn
 
-The table describes codecs. Model availability and schema enforcement require
-deployment evidence. Keep the final stop reason, check refusals and handle
-stream errors before using even a well-formed answer.
+Check the final stop reason, refusals and stream errors before using a reply.
 
 - [Gemini GenerateContent](https://ai.google.dev/api/generate-content) uses
   `generationConfig.responseFormat.text` for JSON output. Blocked prompts
@@ -111,24 +75,21 @@ stream errors before using even a well-formed answer.
 - Anthropic Messages accepts schema and effort in one `output_config`.
   Specify the format in one place. Competing definitions fail conversion.
 
-## The conformance corpus is for everyone
+## Conformance cases
 
-[`conformance/`](conformance/README.md) holds provider payloads copied or synthesized from
-each vendor's own published contract, with the canonical values any correct
-implementation must produce from them — plus `vendor-contracts.json`, a reviewed
-comparison of selected vendor fields and SDK declarations.
+The [shared corpus](conformance/README.md) pairs provider payloads with expected
+results derived from vendor contracts. Run the reference decoder with Python
+3.10 or later from this repository. It needs no Rust build or provider account.
 
-**It is a dataset, not a fixture directory.** Plain JSON, a published
-[schema](conformance/case.schema.json), an [index](conformance/index.json) with
-per-case hashes, and expectations written from vendor semantics rather than
-from this implementation's output. Nothing in it references Rust. If you
-maintain a client in another language, replay it against your own decoder —
-[`conformance/examples/replay.py`](conformance/examples/replay.py) is a
-scoped independent worked example that does exactly that, and runs in CI.
+```sh
+python3 conformance/examples/replay.py
+```
 
-Every release attaches `llmserde-conformance-<version>.tar.gz` with checksums
-and build provenance, so you can consume it without a git checkout. Cases
-contributed by other implementations are especially welcome.
+Check the number of unsupported cases alongside the passing count. To test
+your own decoder, use the [case schema](conformance/case.schema.json),
+[hashed index](conformance/index.json) and [replay example](conformance/examples/replay.py).
+The [standalone distribution](https://github.com/llmserde/llmserde-conformance)
+includes the cases and build provenance. [Contribute new cases here](CONTRIBUTING.md).
 
 ## OpenAI-compatible gateways
 
@@ -140,7 +101,7 @@ payload for that purpose. The [oMLX integration guide](https://github.com/llmser
 identifies source-derived wire and loopback evidence separately from live
 deployment verification (not run). No HTTP or oMLX dependency enters this crate.
 
-No dedicated module needed — use `providers::openai::OpenAi` and point at the right base URL:
+For these Chat endpoints, use `providers::openai::OpenAi` and set the base URL in your HTTP client.
 
 | Target | Endpoint | Notes |
 |---|---|---|
@@ -274,6 +235,42 @@ fallbacks. Keep these provider-specific extras out of unrelated requests.
 Anthropic asynchronous `tool_result` extensions round-trip as opaque native
 blocks. The application manages the wait tool and lifecycle.
 
+### Anthropic native tools and replay
+
+Use `providers::anthropic::set_anthropic_tools(&mut request, tools)` or the
+explicit `request.extra["anthropic_tools"]` array for native tool definitions,
+including versioned server tools. Conversion appends these to canonical function
+definitions in a single wire `tools` array. `extra["tools"]` is rejected to avoid
+a duplicate wire key. Native definitions are protocol configuration; llmserde
+does not execute tools or establish provider-side enforcement.
+
+Anthropic response conversion captures the original parsed content array as
+`message.extra["anthropic_content"]`, including server-tool/result blocks,
+citations, signatures and unknown block fields. Native `AnthropicResponse`
+serialization also retains original block JSON while its typed content is
+unchanged. Editing native typed content selects the edited representation;
+unknown fields absent from that representation are then outside its preservation
+scope. These guarantees concern JSON values, not original wire bytes.
+
+The canonical snapshot is the **authoritative replay source** when present.
+Before editing canonical text or caller-tool fields, clone the message if you
+need its original evidence and call
+`providers::anthropic::clear_anthropic_content(&mut message)`. This explicitly
+discards the native snapshot and related incomplete/unapplied evidence so replay
+uses the canonical fields instead.
+
+Stream chunks carry the parsed event at `delta.extra["anthropic_event"]`.
+`StreamAccumulator` assembles indexed native blocks into `anthropic_content`;
+server arguments never enter caller `tool_calls`. The decoder retains only block
+classification/identity, while explicit accumulation retains generated content.
+Malformed or partial native input and effects that cannot be applied retain
+`anthropic_partial_blocks` / `anthropic_unapplied_events` evidence and mark
+`anthropic_content_incomplete`; replay refuses that reconstruction. Receipt of a
+terminal event does not prove complete native reconstruction or model success.
+`StreamAccumulator` also concatenates refusal text into `message.extra["refusal"]`.
+Other provider extras remain observable on chunks; no generic merge semantics or
+universal no-loss claim is implied for accumulated responses.
+
 ## Structured output with JSON Schemas
 
 Enable the `schema` feature to generate `ResponseFormat::JsonSchema` from Rust types:
@@ -316,13 +313,17 @@ requests use `response_format` or nested `structured_outputs.json` /
 requests automatically. Choose the server-supported schema/grammar form and
 keep your original schema for local instance validation.
 
+For example, making an optional property required excludes objects that the
+original schema allowed. A provider can enforce the emitted schema perfectly
+even when the two schemas differ.
+
 ## Cargo features
 
+OpenAI Chat is enabled by default. To build only the Anthropic adapter,
+use this dependency entry in `Cargo.toml`.
+
 ```toml
-llmserde-providers = "=0.1.0"                                                # OpenAI only (default)
-llmserde-providers = { version = "=0.1.0", features = ["anthropic"] }        # + Anthropic
-llmserde-providers = { version = "=0.1.0", features = ["all-providers"] }    # every provider adapter
-llmserde-providers = { version = "=0.1.0", features = ["all-providers", "schema"] } # + schema generation
+llmserde-providers = { version = "=0.1.0", default-features = false, features = ["anthropic"] }
 ```
 
 | Feature | Adds |
@@ -368,9 +369,7 @@ if let Some(tier) = response.extra.get("service_tier") {
 | **Constructed structs** — `ChatRequest`, `Message`, `ToolDefinition`, provider request bodies | exhaustive | You build these; struct literals and `..Default::default()` keep working |
 
 `tests/type_policy.rs` enforces this by reading the crate's own source, so a new
-public type fails the suite until it is classified. Keeping up with providers
-is a permanent job, not a one-off: [`PROVIDER_MAINTENANCE.md`](PROVIDER_MAINTENANCE.md)
-is how it is done.
+public type fails the suite until it is classified. See [provider maintenance](PROVIDER_MAINTENANCE.md) for the review process.
 
 `#[non_exhaustive]` on a struct means you cannot build it with a struct literal
 from outside the crate. Every affected type has a constructor covering the
@@ -411,25 +410,9 @@ event enums with a `_ =>` arm.
 
 ## Contributing and security
 
-[CONTRIBUTING.md](CONTRIBUTING.md) covers the review bar and the checks a change
-has to pass. Report a vulnerability through [SECURITY.md](SECURITY.md) rather
-than a public issue.
-
-## Contact
-
-General questions go to [hello@llmserde.org](mailto:hello@llmserde.org).
-Report suspected vulnerabilities privately to [security@llmserde.org](mailto:security@llmserde.org).
-
-## License
-
-Dual-licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE).
-
-## Launch support scope
-
-The initial ecosystem release prioritizes OpenAI Chat, OpenAI Responses and
-Anthropic. Available adapters are not all equally verified. See the
-[support and extension policy](https://github.com/llmserde/llmserde/blob/main/docs/SUPPORT.md)
-for corpus coverage, known limits and the Qwen/Kimi/Ollama evidence plan.
+[Contributing](CONTRIBUTING.md) covers running tests, reporting a decoding
+difference and submitting a case. Ask questions at [hello@llmserde.org](mailto:hello@llmserde.org).
+Report suspected vulnerabilities [privately](SECURITY.md) to [security@llmserde.org](mailto:security@llmserde.org).
 
 ### Package test scope
 
@@ -442,43 +425,6 @@ exercise the same reply checks in the packaged crate using synthetic JSON.
 They need no credentials or network. A passing result says nothing about a
 particular hosted model.
 
-### Anthropic native tools and replay
+## License
 
-Use `providers::anthropic::set_anthropic_tools(&mut request, tools)` or the
-explicit `request.extra["anthropic_tools"]` array for native tool definitions,
-including versioned server tools. Conversion appends these to canonical function
-definitions in a single wire `tools` array. `extra["tools"]` is rejected to avoid
-a duplicate wire key. Native definitions are protocol configuration; llmserde
-does not execute tools or establish provider-side enforcement.
-
-Anthropic response conversion captures the original parsed content array as
-`message.extra["anthropic_content"]`, including server-tool/result blocks,
-citations, signatures and unknown block fields. Native `AnthropicResponse`
-serialization also retains original block JSON while its typed content is
-unchanged. Editing native typed content selects the edited representation;
-unknown fields absent from that representation are then outside its preservation
-scope. These guarantees concern JSON values, not original wire bytes.
-
-The canonical snapshot is the **authoritative replay source** when present.
-Before editing canonical text or caller-tool fields, clone the message if you
-need its original evidence and call
-`providers::anthropic::clear_anthropic_content(&mut message)`. This explicitly
-discards the native snapshot and related incomplete/unapplied evidence so replay
-uses the canonical fields instead.
-
-Stream chunks carry the parsed event at `delta.extra["anthropic_event"]`.
-`StreamAccumulator` assembles indexed native blocks into `anthropic_content`;
-server arguments never enter caller `tool_calls`. The decoder retains only block
-classification/identity, while explicit accumulation retains generated content.
-Malformed or partial native input and effects that cannot be applied retain
-`anthropic_partial_blocks` / `anthropic_unapplied_events` evidence and mark
-`anthropic_content_incomplete`; replay refuses that reconstruction. Receipt of a
-terminal event does not prove complete native reconstruction or model success.
-`StreamAccumulator` also concatenates refusal text into `message.extra["refusal"]`.
-Other provider extras remain observable on chunks; no generic merge semantics or
-universal no-loss claim is implied for accumulated responses.
-
-Schema preparation example: making an optional property required rejects objects
-that the original schema allowed. A provider can enforce that emitted schema
-perfectly while the schemas remain inequivalent. `strict` is not an equivalence
-check; retain the original schema for local validation.
+Dual-licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE).

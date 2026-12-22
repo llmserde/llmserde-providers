@@ -609,7 +609,7 @@ fn mistral_conversion_is_openai_compatible() {
 }
 
 // ---------------------------------------------------------------------------
-// Audit regression tests
+// Malformed tool arguments and provider conversion errors
 // ---------------------------------------------------------------------------
 
 #[test]

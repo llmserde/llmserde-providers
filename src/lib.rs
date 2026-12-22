@@ -3,25 +3,18 @@
 #![cfg_attr(docsrs, feature(doc_cfg))]
 //! # llmserde-providers
 //!
-//! Provider adapters and canonical chat transport types for
-//! [`llmserde`](https://docs.rs/llmserde).
+//! Convert chat requests, replies and stream events between Rust types and
+//! provider wire formats. Use your own HTTP client or
+//! [`llmserde-client`](https://docs.rs/llmserde-client) for transport.
 //!
-//! This crate owns:
+//! - [`types`] defines shared chat messages, tool calls, requests and replies.
+//! - [`providers`] implements the [`convert`] traits for each enabled adapter.
+//! - [`stream`] decodes events and accumulates the caller's chosen responses.
+//! - Enable `openai-responses` for OpenAI's separate `/v1/responses` protocol.
 //!
-//! - **Canonical types** — `ChatRequest`, `ChatResponse`, `ChatStreamChunk`,
-//!   `Message`, `ToolCall`, and friends.
-//! - **Conversion traits** — `IntoProviderRequest`, `FromProviderResponse`,
-//!   `FromProviderStreamEvent`, `ProviderMeta`.
-//! - **Streaming utilities** — `GenericStreamDecoder`, `StreamDecoder`,
-//!   `StreamAccumulator`.
-//! - **Provider adapters** — OpenAI, Anthropic, Google Gemini, Mistral,
-//!   Ollama, llama.cpp, and vLLM (feature-gated).
-//! - **The Responses protocol family** — `responses`, OpenAI's `/v1/responses`
-//!   surface, modelled separately from chat completions because it is a
-//!   different protocol rather than a different spelling of the same one.
-//!
-//! This crate intentionally does **not** own HTTP transport, auth, retry
-//! orchestration, transcript repair, or UI-specific stream state.
+//! OpenAI Chat, llama.cpp and vLLM are enabled by default. See the
+//! [feature list](https://github.com/llmserde/llmserde-providers#cargo-features)
+//! for Anthropic, Gemini, Mistral, Ollama and schema generation.
 //!
 //! ## Quick start
 //!
@@ -40,12 +33,11 @@
 //!     ..Default::default()
 //! };
 //!
-//! // `into_provider_request` returns the provider's *native* type, distinct
-//! // from the canonical one even where the wire shape is identical, so the
-//! // direction of travel is visible in the signature.
+//! // Serialize the provider's native request for the HTTP client.
 //! let native = OpenAi::into_provider_request(&request).unwrap();
-//! let body = serde_json::to_string(&native).unwrap();
-//! assert!(body.contains("gpt-4o-mini"));
+//! let body = serde_json::to_value(&native).unwrap();
+//! assert_eq!(body["model"], "gpt-4o-mini");
+//! assert_eq!(body["messages"][0]["role"], "user");
 //! assert_eq!(native.into_inner().model, "gpt-4o-mini");
 //! ```
 
